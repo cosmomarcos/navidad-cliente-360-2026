@@ -504,7 +504,7 @@ async function isHomeOnlyAccount(env,user) {
 }
 
 async function handleApi(request, env, url) {
-  if (request.method === "GET" && url.pathname === "/api/health") return json({ ok: true, app: env.APP_NAME, version: "2.11.43" });
+  if (request.method === "GET" && url.pathname === "/api/health") return json({ ok: true, app: env.APP_NAME, version: "2.11.44" });
   // Acceso mínimo de solo lectura: David Sánchez y Juan José Soto únicamente pueden consultar Inicio.
   const routeIsAuth = url.pathname === "/api/auth/google" || url.pathname === "/api/auth/logout" || url.pathname === "/api/me";
   if (!routeIsAuth) {
@@ -1569,7 +1569,7 @@ if(url.pathname==="/api/duckhunt/home-background"&&request.method==="GET"){
     if (request.method === "POST" && url.pathname === "/api/admin/editions") {
       const body = await request.json();
       const teamName = String(body.teamName || "").trim();
-      if (!["Cliente 360", "Onboarding Digital"].includes(teamName)) return json({ error: "Equipo no válido." }, 400);
+      if (!["Cliente 360", "Onboarding Digital", "Préstamos Digitales"].includes(teamName)) return json({ error: "Equipo no válido." }, 400);
       const existing = await env.DB.prepare("SELECT e.id FROM editions e JOIN workspace w ON w.id=e.workspace_id WHERE w.name=? AND e.year=?").bind(teamName, Number(body.year || 2026)).first();
       if (existing) return json({ error: "Este equipo ya tiene un intercambio configurado." }, 409);
       const year = Number(body.year || 2026), budget = body.budgetAmount === "" || body.budgetAmount == null ? null : Number(body.budgetAmount);
@@ -1581,6 +1581,15 @@ if(url.pathname==="/api/duckhunt/home-background"&&request.method==="GET"){
         env.DB.prepare("INSERT INTO memberships (id,workspace_id,user_id,role) VALUES (?,?,?,'owner')").bind(membershipId,workspaceId,user.id),
         env.DB.prepare("INSERT INTO editions (id,workspace_id,title,year,budget_amount,event_date,status) VALUES (?,?,?,?,?,?,'registration')").bind(editionId,workspaceId,title,year,budget,body.eventDate || null)
       ]);
+      // Préstamos Digitales hereda la plantilla editable de Inicio de Onboarding Digital,
+      // pero conserva su propia configuración asociada a su nueva edición.
+      if (teamName === "Préstamos Digitales") {
+        await ensureEditionHomeSettingsSchema(env);
+        const template = await env.DB.prepare("SELECT hs.config_json FROM edition_home_settings hs JOIN editions te ON te.id=hs.edition_id JOIN workspace tw ON tw.id=te.workspace_id WHERE tw.name='Onboarding Digital' ORDER BY te.year DESC, te.created_at DESC LIMIT 1").first();
+        if (template?.config_json) {
+          await env.DB.prepare("INSERT INTO edition_home_settings (edition_id,config_json) VALUES (?,?) ON CONFLICT(edition_id) DO UPDATE SET config_json=excluded.config_json,updated_at=datetime('now')").bind(editionId,template.config_json).run();
+        }
+      }
       return json({ ok: true, edition: { id: editionId, title, year, teamName } }, 201);
     }
     if (request.method === "GET" && url.pathname === "/api/admin/secret-messages") {
