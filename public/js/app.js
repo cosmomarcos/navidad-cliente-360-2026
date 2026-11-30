@@ -326,7 +326,7 @@ function renderMemberApp(){
  app.innerHTML=`<section class="member-home" id="member-tab-content">${homeMarkup}${rozviAnnouncement}${divorzhinhaAnnouncement}${duckHuntAnnouncement}${michiAnnouncement}</section><nav class="bottom-nav" aria-label="Menú principal"><button class="active" data-tab="home"><span>⌂</span>Inicio</button>${homeOnly?"":'<button data-tab="secret"><span>🎁</span>Mi secreto <span class="nav-unread-badge" id="secret-unread-badge" hidden></span></button><button data-tab="community" aria-label="Mensajes"><span>✉️</span>Mensajes</button><button data-tab="wishes"><span>💝</span>Deseos <span class="nav-unread-badge" id="wishes-unread-badge" hidden></span></button><button data-tab="spirit"><span>🎄</span>Espíritu <span class="nav-unread-badge" id="spirit-unread-badge" hidden></span></button><button data-tab="achievements"><span>🏆</span>Logros</button><button data-tab="profile"><span>👥</span>Mi equipo</button>'+(currentUser.isPrimaryAdmin?'<button data-tab="admin-settings"><span>⚙️</span>Ajustes</button>':"")}</nav>`;
  if(!homeOnly&&currentUser.membership?.team_name==="Cliente 360") initRozviGame();
  if(!homeOnly&&currentUser.membership?.team_name==="Cliente 360"){initDivorzhinhaGame();loadDivorzhinhaHomeArt();initDuckHuntGame();loadNikeHuntHomeArt();}
- if(!homeOnly&&currentUser.membership?.team_name==="Cliente 360"){import("./michi.js?v=2.11.44").then(m=>m.initMichiGame()).catch(e=>console.error("MICHI VS DOG init:",e));}
+ if(!homeOnly&&currentUser.membership?.team_name==="Cliente 360"){import("./michi.js?v=2.11.45").then(m=>m.initMichiGame()).catch(e=>console.error("MICHI VS DOG init:",e));}
  if(isOnboarding)loadOnboardingHome();else loadClient360HomePhoto();
  if(!homeOnly)startActivityHeartbeat();
  updateMemberCountdown(currentUser.membership?.event_date);
@@ -400,9 +400,11 @@ async function createSpiritPodiumImage(ranking,challenge){
  ctx.fillStyle="rgba(255,248,232,.72)";ctx.font="italic 21px Georgia";ctx.fillText("Que la alegría de compartir nos siga uniendo",width/2,footerY+67);
  // Firmas conservadas, con presentación limpia y equilibrada.
  const signatureY=footerY+160,signatureWidth=390,gap=70,leftX=(width-(signatureWidth*2+gap))/2;
+ const teamName=currentUser?.membership?.team_name||"";
+ const productOwner=teamName==="Onboarding Digital"?"Kevin Luza":teamName==="Préstamos Digitales"?"Mariajosé Yañez":"Rozvi Paredes";
  const signatures=[
   {x:leftX,signature:"Marcos Torres",name:"Marcos Torres",role:"CL Backend Java",tilt:-2},
-  {x:leftX+signatureWidth+gap,signature:"Rozvi Paredes",name:"Rozvi Paredes",role:"PO Squad Cliente 360 Pyme",tilt:1}
+  {x:leftX+signatureWidth+gap,signature:productOwner,name:productOwner,role:"PRODUCT OWNER · "+teamName.toUpperCase(),tilt:1}
  ];
  signatures.forEach(item=>{
   const center=item.x+signatureWidth/2;
