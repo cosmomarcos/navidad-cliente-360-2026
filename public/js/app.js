@@ -309,7 +309,7 @@ function renderMemberApp(){
  setClass("#join-card","hidden",true);setClass("#admin-panel","hidden",true);
  let app=$("#member-app");app.classList.remove("hidden");
  const name=currentUser.participantProfile?.first_name||currentUser.user.display_name||"Participante";
- const isOnboarding=currentUser.membership?.team_name==="Onboarding Digital";
+ const isOnboarding=["Onboarding Digital","Préstamos Digitales"].includes(currentUser.membership?.team_name);
  const homeOnly=!!currentUser.homeOnly;
  if(currentUser.membership?.edition_id&&selectedEditionId!==currentUser.membership.edition_id){selectedEditionId=currentUser.membership.edition_id;try{localStorage.setItem("navidad_selected_edition",selectedEditionId);}catch{}apiMemoryCache.clear();}
  const budgetAmount=currentUser.membership?.budget_amount;
@@ -326,7 +326,7 @@ function renderMemberApp(){
  app.innerHTML=`<section class="member-home" id="member-tab-content">${homeMarkup}${rozviAnnouncement}${divorzhinhaAnnouncement}${duckHuntAnnouncement}${michiAnnouncement}</section><nav class="bottom-nav" aria-label="Menú principal"><button class="active" data-tab="home"><span>⌂</span>Inicio</button>${homeOnly?"":'<button data-tab="secret"><span>🎁</span>Mi secreto <span class="nav-unread-badge" id="secret-unread-badge" hidden></span></button><button data-tab="community" aria-label="Mensajes"><span>✉️</span>Mensajes</button><button data-tab="wishes"><span>💝</span>Deseos <span class="nav-unread-badge" id="wishes-unread-badge" hidden></span></button><button data-tab="spirit"><span>🎄</span>Espíritu <span class="nav-unread-badge" id="spirit-unread-badge" hidden></span></button><button data-tab="achievements"><span>🏆</span>Logros</button><button data-tab="profile"><span>👥</span>Mi equipo</button>'+(currentUser.isPrimaryAdmin?'<button data-tab="admin-settings"><span>⚙️</span>Ajustes</button>':"")}</nav>`;
  if(!homeOnly&&currentUser.membership?.team_name==="Cliente 360") initRozviGame();
  if(!homeOnly&&currentUser.membership?.team_name==="Cliente 360"){initDivorzhinhaGame();loadDivorzhinhaHomeArt();initDuckHuntGame();loadNikeHuntHomeArt();}
- if(!homeOnly&&currentUser.membership?.team_name==="Cliente 360"){import("./michi.js?v=2.11.43").then(m=>m.initMichiGame()).catch(e=>console.error("MICHI VS DOG init:",e));}
+ if(!homeOnly&&currentUser.membership?.team_name==="Cliente 360"){import("./michi.js?v=2.11.44").then(m=>m.initMichiGame()).catch(e=>console.error("MICHI VS DOG init:",e));}
  if(isOnboarding)loadOnboardingHome();else loadClient360HomePhoto();
  if(!homeOnly)startActivityHeartbeat();
  updateMemberCountdown(currentUser.membership?.event_date);
@@ -841,7 +841,7 @@ async function showAdminSettings(){
    }else if(key==="draw")await loadAdminDrawControls();
    else if(key==="spirit")await loadSpiritAdmin();
    else if(key==="general"){
-    const data=await api("/api/admin/status"),e=data.edition||{},form=$("#edition-settings-form"); const selectedTeam=currentUser?.membership?.team_name||""; const homeEditor=$("#onboarding-home-editor"); if(selectedTeam==="Onboarding Digital"&&homeEditor){homeEditor.classList.remove("hidden");const homeData=await api("/api/admin/edition/home",{noMemoryCache:true});const hf=$("#onboarding-home-form");for(const [key,value] of Object.entries(homeData.config||{})){if(hf.elements[key]){if(hf.elements[key].type==="checkbox")hf.elements[key].checked=value!==false;else hf.elements[key].value=value||"";}}hf.addEventListener("submit",async ev=>{ev.preventDefault();const fb=$("#onboarding-home-feedback");try{await api("/api/admin/edition/home",{method:"PATCH",body:JSON.stringify({...Object.fromEntries(new FormData(hf)),...Object.fromEntries([...hf.querySelectorAll('input[type="checkbox"]')].map(el=>[el.name,el.checked]))})});fb.textContent="La plantilla de Inicio se guardó correctamente.";fb.classList.remove("hidden","error");}catch(err){fb.textContent=err.message;fb.classList.remove("hidden");fb.classList.add("error");}});}
+    const data=await api("/api/admin/status"),e=data.edition||{},form=$("#edition-settings-form"); const selectedTeam=currentUser?.membership?.team_name||""; const homeEditor=$("#onboarding-home-editor"); if(["Onboarding Digital","Préstamos Digitales"].includes(selectedTeam)&&homeEditor){homeEditor.classList.remove("hidden");const editorTitle=homeEditor.querySelector("h3");if(editorTitle)editorTitle.textContent="Plantilla de Inicio · "+selectedTeam;const homeData=await api("/api/admin/edition/home",{noMemoryCache:true});const hf=$("#onboarding-home-form");for(const [key,value] of Object.entries(homeData.config||{})){if(hf.elements[key]){if(hf.elements[key].type==="checkbox")hf.elements[key].checked=value!==false;else hf.elements[key].value=value||"";}}hf.addEventListener("submit",async ev=>{ev.preventDefault();const fb=$("#onboarding-home-feedback");try{await api("/api/admin/edition/home",{method:"PATCH",body:JSON.stringify({...Object.fromEntries(new FormData(hf)),...Object.fromEntries([...hf.querySelectorAll('input[type="checkbox"]')].map(el=>[el.name,el.checked]))})});fb.textContent="La plantilla de Inicio se guardó correctamente.";fb.classList.remove("hidden","error");}catch(err){fb.textContent=err.message;fb.classList.remove("hidden");fb.classList.add("error");}});}
     form.elements.title.value=e.title||"";form.elements.eventDate.value=e.event_date||"";form.elements.budgetAmount.value=e.budget_amount??"";
     
     form.addEventListener("submit",async ev=>{ev.preventDefault();const values=Object.fromEntries(new FormData(form)),fb=$("#edition-settings-feedback");try{await api("/api/admin/edition",{method:"PATCH",body:JSON.stringify(values)});currentUser=await api("/api/me");updateMemberCountdown(currentUser.membership?.event_date);fb.textContent="Los ajustes del intercambio se guardaron correctamente.";fb.classList.remove("hidden","error");}catch(err){fb.textContent=err.message;fb.classList.remove("hidden");fb.classList.add("error");}});
@@ -852,7 +852,7 @@ async function showAdminSettings(){
     const pf=$("#home-photo-form"),pi=$("#home-photo-file"),pv=$("#home-photo-preview"),ps=$("#home-photo-visible"),pm=$("#home-photo-feedback");let photo="";
     try{const d=await api("/api/admin/edition/home",{noMemoryCache:true});photo=d.config?.homePhotoData||"";ps.checked=d.config?.showHomePhoto!==false;if(photo&&ps.checked){pv.src=photo;pv.classList.remove("hidden");}}catch{}
     pi?.addEventListener("change",()=>{const f=pi.files?.[0];if(!f)return;const rd=new FileReader();rd.onload=()=>{pv.src=String(rd.result);pv.classList.remove("hidden");};rd.readAsDataURL(f);});
-    pf?.addEventListener("submit",async ev=>{ev.preventDefault();const b=pf.querySelector('button[type="submit"]');b.disabled=true;try{const f=pi.files?.[0];if(f){const u=URL.createObjectURL(f);try{const im=await new Promise((ok,no)=>{const x=new Image();x.onload=()=>ok(x);x.onerror=no;x.src=u;});const z=Math.min(1,1400/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=Math.round(im.width*z);c.height=Math.round(im.height*z);c.getContext("2d").drawImage(im,0,0,c.width,c.height);photo=c.toDataURL("image/webp",.78);}finally{URL.revokeObjectURL(u);}}await api("/api/admin/edition/home",{method:"PATCH",body:JSON.stringify({homePhotoData:photo,showHomePhoto:ps.checked})});pm.textContent="Foto guardada correctamente.";pm.classList.remove("hidden","error");if(photo&&ps.checked){pv.src=photo;pv.classList.remove("hidden");}else pv.classList.add("hidden");if(currentUser?.membership?.team_name==="Onboarding Digital")await loadOnboardingHome();else await loadClient360HomePhoto();}catch(e){pm.textContent=e.message;pm.classList.remove("hidden");pm.classList.add("error");}finally{b.disabled=false;}});
+    pf?.addEventListener("submit",async ev=>{ev.preventDefault();const b=pf.querySelector('button[type="submit"]');b.disabled=true;try{const f=pi.files?.[0];if(f){const u=URL.createObjectURL(f);try{const im=await new Promise((ok,no)=>{const x=new Image();x.onload=()=>ok(x);x.onerror=no;x.src=u;});const z=Math.min(1,1400/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=Math.round(im.width*z);c.height=Math.round(im.height*z);c.getContext("2d").drawImage(im,0,0,c.width,c.height);photo=c.toDataURL("image/webp",.78);}finally{URL.revokeObjectURL(u);}}await api("/api/admin/edition/home",{method:"PATCH",body:JSON.stringify({homePhotoData:photo,showHomePhoto:ps.checked})});pm.textContent="Foto guardada correctamente.";pm.classList.remove("hidden","error");if(photo&&ps.checked){pv.src=photo;pv.classList.remove("hidden");}else pv.classList.add("hidden");if(["Onboarding Digital","Préstamos Digitales"].includes(currentUser?.membership?.team_name))await loadOnboardingHome();else await loadClient360HomePhoto();}catch(e){pm.textContent=e.message;pm.classList.remove("hidden");pm.classList.add("error");}finally{b.disabled=false;}});
     $("#home-photo-remove")?.addEventListener("click",async()=>{try{photo="";pi.value="";ps.checked=false;await api("/api/admin/edition/home",{method:"PATCH",body:JSON.stringify({homePhotoData:"",showHomePhoto:false})});pv.classList.add("hidden");pm.textContent="Foto retirada del Inicio.";pm.classList.remove("hidden","error");if(currentUser?.membership?.team_name==="Onboarding Digital")await loadOnboardingHome();else await loadClient360HomePhoto();}catch(e){pm.textContent=e.message;pm.classList.remove("hidden");pm.classList.add("error");}});
 
    }
@@ -1219,17 +1219,25 @@ async function renderAdmin(){
    <div class="management-heading"><div><h3>Navidad Pyme · Intercambios</h3><p>Administra cada equipo por separado. Los participantes solo acceden mediante la invitación de su edición.</p></div><span class="management-icon">🎄</span></div>
    <label class="admin-edition-label" for="admin-edition-select">Intercambio seleccionado</label>
    <select id="admin-edition-select" class="admin-edition-select">${editions.map(item=>`<option value="${esc(item.id)}" ${item.id===selectedEditionId?"selected":""}>${esc(item.team_name)} · ${esc(item.year)} · ${esc(item.participants)} participantes</option>`).join("")}</select>
-   <div class="admin-team-actions">${editions.some(item=>item.team_name==="Onboarding Digital")?"":'<button class="admin-action" id="create-onboarding-edition" type="button">＋ Crear intercambio Onboarding Digital</button>'}</div>
+   <div class="admin-team-actions">
+    ${editions.some(item=>item.team_name==="Onboarding Digital")?"":'<button class="admin-action" data-create-team="Onboarding Digital" type="button">＋ Crear intercambio Onboarding Digital</button>'}
+    ${editions.some(item=>item.team_name==="Préstamos Digitales")?"":'<button class="admin-action" data-create-team="Préstamos Digitales" type="button">＋ Crear intercambio Préstamos Digitales</button>'}
+   </div>
    <div class="admin-invite-actions"><button class="admin-action" id="new-invite" type="button" ${selected?"":"disabled"}>＋ Generar invitación para ${esc(selected?.team_name||"el equipo")}</button></div>
    <div id="admin-result" aria-live="polite"></div>
    <p class="invite-note">Cada equipo tiene su propia edición y enlace. Crear una invitación en un equipo no revoca la del otro.</p>
   </section>`;
   $("#admin-edition-select")?.addEventListener("change",ev=>{selectedEditionId=ev.target.value;localStorage.setItem("navidad_selected_edition",selectedEditionId);const next=new URL(location.href);next.searchParams.set("editionId",selectedEditionId);location.assign(next.pathname+next.search+next.hash);});
-  $("#create-onboarding-edition")?.addEventListener("click",async ev=>{
-   const button=ev.currentTarget;button.disabled=true;button.textContent="Creando intercambio…";
-   try{const created=await api("/api/admin/editions",{method:"POST",body:JSON.stringify({teamName:"Onboarding Digital",title:"Navidad Onboarding Digital 2026",year:2026})});selectedEditionId=created.edition.id;apiMemoryCache.clear();await renderAdmin();}
-   catch(error){const result=$("#admin-result");if(result)result.innerHTML='<p class="admin-invite-error">'+esc(error.message)+'</p>';button.disabled=false;button.textContent="＋ Crear intercambio Onboarding Digital";}
-  });
+  panel.querySelectorAll("[data-create-team]").forEach(button=>button.addEventListener("click",async ev=>{
+   const target=ev.currentTarget,teamName=target.dataset.createTeam;target.disabled=true;target.textContent="Creando intercambio…";
+   try{
+    const created=await api("/api/admin/editions",{method:"POST",body:JSON.stringify({teamName,title:"Navidad "+teamName+" 2026",year:2026})});
+    selectedEditionId=created.edition.id;localStorage.setItem("navidad_selected_edition",selectedEditionId);apiMemoryCache.clear();await renderAdmin();
+   }catch(error){
+    const result=$("#admin-result");if(result)result.innerHTML='<p class="admin-invite-error">'+esc(error.message)+'</p>';
+    target.disabled=false;target.textContent="＋ Crear intercambio "+teamName;
+   }
+  }));
   $("#new-invite")?.addEventListener("click",async ev=>{
    const button=ev.currentTarget,result=$("#admin-result");button.disabled=true;button.textContent="Generando…";
    try{
