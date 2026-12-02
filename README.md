@@ -4,7 +4,7 @@ Aplicación PWA para organizar el intercambio navideño del equipo Cliente 360. 
 
 ## Versión
 
-**1.8.1 — Puntos de Espíritu Navideño basados en Me gusta.**
+**2.11.46 — Puntajes reservados para el administrador y retos extendidos hasta las 10:00 a. m.**
 
 ## Funcionalidades
 
