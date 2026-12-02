@@ -365,7 +365,7 @@ async function createAutomaticSpiritDailyChallenge(env, editionId, {force=false,
   const recentTitles=new Set((recent.results||[]).map(x=>String(x.title||"").trim().toLocaleLowerCase("es")));
   const candidates=SPIRIT_DAILY_CATALOG.filter(x=>!recentTitles.has(x.title.toLocaleLowerCase("es")));
   const item=(candidates.length?candidates:SPIRIT_DAILY_CATALOG)[secureRandomInt(candidates.length||SPIRIT_DAILY_CATALOG.length)];
-  const start=new Date(),end=new Date(start.getTime()+12*60*60*1000);
+  const start=new Date(),end=new Date(start.getTime()+16*60*60*1000);
   const startSql=start.toISOString().slice(0,19).replace("T"," "),endSql=end.toISOString().slice(0,19).replace("T"," "),id=crypto.randomUUID();
   await env.DB.prepare("INSERT INTO spirit_challenges (id,edition_id,title,description,points,bonus_points,challenge_type,config_json,starts_at,ends_at,created_by,challenge_kind) VALUES (?,?,?,?,10,5,?,?,?,?,?,'daily')").bind(id,editionId,item.title,item.description,item.type,JSON.stringify(item.config||{}),startSql,endSql,createdBy).run();
   return {created:true,challenge:{id,title:item.title,challenge_type:item.type,starts_at:startSql,ends_at:endSql}};
@@ -977,7 +977,8 @@ if(url.pathname==="/api/duckhunt/home-background"&&request.method==="GET"){
       const activeChallenge=await env.DB.prepare("SELECT id,title,description,challenge_type,starts_at,ends_at FROM spirit_challenges WHERE edition_id=? AND challenge_kind='extra' AND starts_at<=datetime('now') AND ends_at>datetime('now') ORDER BY starts_at DESC LIMIT 1").bind(member.edition_id).first();
       const challenge=eligible?activeChallenge:null;
       const submission=challenge?await env.DB.prepare("SELECT id,status,caption,created_at FROM spirit_extra_submissions WHERE challenge_id=? AND user_id=?").bind(challenge.id,user.id).first():null;
-      return json({challenge:challenge||null,active:!!activeChallenge,submission:submission||null,eligible,rank:rankRow?.rank||null,editionId:member.edition_id,teamName:member.team_name});
+      const admin=await isPrimaryAdmin(user,env);
+      return json({challenge:challenge||null,active:!!activeChallenge,submission:submission||null,eligible,rank:admin?(rankRow?.rank||null):null,editionId:member.edition_id,teamName:member.team_name});
     }
     if(request.method==="POST"&&url.pathname==="/api/spirit/extra/submissions"){
       const rankRow=await env.DB.prepare("WITH scores AS (SELECT em.user_id,COALESCE(SUM(sp.points),0) AS points FROM edition_members em LEFT JOIN spirit_points sp ON sp.edition_id=em.edition_id AND sp.user_id=em.user_id WHERE em.edition_id=? AND em.status='confirmed' GROUP BY em.user_id), ranked AS (SELECT user_id,RANK() OVER (ORDER BY points DESC) AS rank FROM scores) SELECT rank FROM ranked WHERE user_id=?").bind(member.edition_id,user.id).first();
@@ -1016,7 +1017,8 @@ if(url.pathname==="/api/duckhunt/home-background"&&request.method==="GET"){
         });
       }
       let ranking={results:[]},rawChallenge=null;
-      const rankingPromise=env.DB.prepare("SELECT u.id AS user_id,COALESCE(NULLIF(TRIM(COALESCE(p.first_name,'') || ' ' || COALESCE(p.last_name,'')),''),u.display_name) AS display_name,u.avatar_url,COALESCE(pts.points,0) AS points,COALESCE(st.current_streak,0) AS first_place_streak FROM edition_members em JOIN users u ON u.id=em.user_id LEFT JOIN participant_profiles p ON p.user_id=em.user_id LEFT JOIN (SELECT user_id,SUM(points) AS points FROM spirit_points WHERE edition_id=? GROUP BY user_id) pts ON pts.user_id=em.user_id LEFT JOIN spirit_leader_streaks st ON st.edition_id=em.edition_id AND st.user_id=em.user_id WHERE em.edition_id=? AND em.status='confirmed' ORDER BY points DESC,display_name COLLATE NOCASE").bind(member.edition_id,member.edition_id).all().catch(error=>{console.error("Spirit ranking query failed",{message:error?.message||String(error)});return {results:[]};});
+      const admin=await isPrimaryAdmin(user,env);
+      const rankingPromise=admin?env.DB.prepare("SELECT u.id AS user_id,COALESCE(NULLIF(TRIM(COALESCE(p.first_name,'') || ' ' || COALESCE(p.last_name,'')),''),u.display_name) AS display_name,u.avatar_url,COALESCE(pts.points,0) AS points,COALESCE(st.current_streak,0) AS first_place_streak FROM edition_members em JOIN users u ON u.id=em.user_id LEFT JOIN participant_profiles p ON p.user_id=em.user_id LEFT JOIN (SELECT user_id,SUM(points) AS points FROM spirit_points WHERE edition_id=? GROUP BY user_id) pts ON pts.user_id=em.user_id LEFT JOIN spirit_leader_streaks st ON st.edition_id=em.edition_id AND st.user_id=em.user_id WHERE em.edition_id=? AND em.status='confirmed' ORDER BY points DESC,display_name COLLATE NOCASE").bind(member.edition_id,member.edition_id).all().catch(error=>{console.error("Spirit ranking query failed",{message:error?.message||String(error)});return {results:[]};}):Promise.resolve({results:[]});
       const challengeSafe=challengePromise.catch(error=>{console.error("Spirit challenge query failed",{message:error?.message||String(error)});return null;});
       [ranking,rawChallenge]=await Promise.all([rankingPromise,challengeSafe]);
       const {challenge,challengeCorrectAnswer}=normalizeChallenge(rawChallenge);
@@ -1033,7 +1035,7 @@ if(url.pathname==="/api/duckhunt/home-background"&&request.method==="GET"){
       const [feed,bonusFeed]=await Promise.all([feedPromise,bonusFeedPromise,readPromise]).then(([regular,bonus])=>[regular,bonus]);
       submissions=(feed.results||[]).map(item=>({...item,mediaUrl:item.has_media?"/api/spirit/media/"+encodeURIComponent(item.id):null,eligibleForVoting:feedChallenge?.challenge_type!=="trivia"||item.caption===feedCorrectAnswer}));
       const bonusSubmissions=(bonusFeed.results||[]).map(item=>({...item,mediaUrl:item.has_media?"/api/spirit/media/"+encodeURIComponent(item.id):null,isBonus:true}));
-      return json({activitiesEnabled:!!challenge,manualOverride,challenge:challenge||null,submissions,bonusSubmissions,ranking:allRows,myPoints:mine>=0?allRows[mine].points:0,myRank,mySubmissionCount:challenge?submissions.filter(x=>x.user_id===user.id).length:0,mySubmission:challenge?submissions.find(x=>x.user_id===user.id)||null:null,partial:!rawChallenge||!ranking.results});
+      return json({activitiesEnabled:!!challenge,manualOverride,isAdmin:admin,challenge:challenge||null,submissions,bonusSubmissions,ranking:admin?allRows:[],myPoints:admin?(mine>=0?allRows[mine].points:0):null,myRank:admin?myRank:null,mySubmissionCount:challenge?submissions.filter(x=>x.user_id===user.id).length:0,mySubmission:challenge?submissions.find(x=>x.user_id===user.id)||null:null,partial:!rawChallenge||!ranking.results});
     }
     const postEditMatch=url.pathname.match(/^\/api\/spirit\/submissions\/([A-Za-z0-9-]+)$/);
     if(request.method==="PUT"&&postEditMatch){
@@ -1653,8 +1655,8 @@ if(url.pathname==="/api/duckhunt/home-background"&&request.method==="GET"){
       if(type==="trivia"&&(!String(config.question||"").trim()||!Array.isArray(config.options)||config.options.length<2||!config.options.includes(config.correctAnswer)))return json({error:"Configura una pregunta, sus opciones y la respuesta correcta."},400);
       const scheduledDate=String(body.scheduledDate||"");
       if(!/^\d{4}-\d{2}-\d{2}$/.test(scheduledDate))return json({error:"Selecciona la fecha en que debe abrirse el reto."},400);
-      const start=new Date(scheduledDate+"T23:00:00.000Z"),end=new Date(start.getTime()+12*60*60*1000);
-      if(!Number.isFinite(start.getTime())||start.getTime()<=Date.now())return json({error:"Elige una fecha futura. Los retos abren a las 6:00 p. m. y cierran a las 6:00 a. m. del día siguiente (hora Perú)."},400);
+      const start=new Date(scheduledDate+"T23:00:00.000Z"),end=new Date(start.getTime()+16*60*60*1000);
+      if(!Number.isFinite(start.getTime())||start.getTime()<=Date.now())return json({error:"Elige una fecha futura. Los retos abren a las 6:00 p. m. y cierran a las 10:00 a. m. del día siguiente (hora Perú)."},400);
       const startSql=start.toISOString().slice(0,19).replace("T"," "),endSql=end.toISOString().slice(0,19).replace("T"," ");
       const overlap=await env.DB.prepare("SELECT id FROM spirit_challenges WHERE edition_id=? AND challenge_kind=? AND starts_at<? AND ends_at>? LIMIT 1").bind(edition.id,kind,endSql,startSql).first();
       if(overlap)return json({error:"Ya existe un reto programado para ese día."},409);
@@ -2109,7 +2111,7 @@ if(url.pathname==="/api/duckhunt/home-background"&&request.method==="GET"){
 }
 export default {
   async scheduled(event, env, ctx) {
-    const cron=event.cron,runClosures=cron==="0 11 * * *",runOpenings=cron==="0 23 * * *";
+    const cron=event.cron,runClosures=cron==="0 11 * * *"||cron==="0 15 * * *",runOpenings=cron==="0 23 * * *";
     if(!runClosures&&!runOpenings){console.warn("Unknown scheduled trigger",cron);return;}
     ctx.waitUntil((async()=>{
       if(runOpenings){
