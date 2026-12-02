@@ -931,7 +931,8 @@ if(url.pathname==="/api/duckhunt/home-background"&&request.method==="GET"){
         {id:"daily_share",icon:"📲",title:"Comparte la magia",description:"Publica o comparte una publicación.",reward:5},
         {id:"daily_comment",icon:"💬",title:"No te quedes callado",description:"Comenta una publicación.",reward:5}
       ].map(item=>({...item,daily:true,unlocked:dailyEarnedMap.has(item.id),earnedPoints:dailyEarnedMap.get(item.id)||0,progress:dailyEarnedMap.has(item.id)?1:0,target:1}));
-      return json({achievements,unlockedCount:achievements.filter(x=>x.unlocked).length,totalCount:achievements.length,earnedPoints:achievements.reduce((sum,x)=>sum+x.earnedPoints,0),dailyAchievements:dailyDefinitions,dailyPoints:dailyDefinitions.reduce((sum,x)=>sum+x.earnedPoints,0),dailyCycle,editionId:member.edition_id,teamName:member.team_name});
+      const admin=await isPrimaryAdmin(user,env);
+      return json({achievements,unlockedCount:achievements.filter(x=>x.unlocked).length,totalCount:achievements.length,earnedPoints:admin?achievements.reduce((sum,x)=>sum+x.earnedPoints,0):null,dailyAchievements:dailyDefinitions,dailyPoints:admin?dailyDefinitions.reduce((sum,x)=>sum+x.earnedPoints,0):null,dailyCycle,editionId:member.edition_id,teamName:member.team_name});
     }
     // La lectura de Espíritu no debe ejecutar migraciones estructurales.
     // Las tablas del módulo se crean desde las rutas administrativas/de configuración.
