@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 320" role="img" aria-label="Santa Claus decepcionado con anteojos">
+<defs><linearGradient id="coat" x2="0" y2="1"><stop stop-color="#e94338"/><stop offset="1" stop-color="#a91f28"/></linearGradient><linearGradient id="skin" x2="0" y2="1"><stop stop-color="#f6c99d"/><stop offset="1" stop-color="#d99b72"/></linearGradient></defs>
+<g fill="none" stroke="#29231f" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+<path d="M38 65q-15-20 8-32t38 7q14 16-6 28t-40-3M51 49q20-18 34-2M265 33l16-14m-12 27 23-2m-22 15 13 12"/>
+<path d="M43 126q-17-15-28 2t8 34q16 11 28-7t-8-29" fill="#e93e45"/>
+</g>
+<path d="M74 293q-7-57 24-81 27-20 61-19 69-2 94 39 16 26 13 61z" fill="url(#coat)" stroke="#302522" stroke-width="5"/>
+<path d="M110 242q-19 10-25 47l42 5 18-35M231 241q23 7 31 49l-42 4-17-37" fill="#d93432" stroke="#302522" stroke-width="5"/>
+<path d="M138 190q-4 24-3 36 20 28 47 27 29-5 39-31l-7-42" fill="url(#skin)" stroke="#302522" stroke-width="5"/>
+<path d="M102 105q2-47 65-57 57-7 83 43l-7 91q-13 47-64 51-54-2-72-53z" fill="url(#skin)" stroke="#302522" stroke-width="5"/>
+<path d="M98 109q-10-51 40-72 48-21 89 12 24 19 27 54-29-13-51-38-25 28-105 44z" fill="#2d211f" stroke="#302522" stroke-width="5"/>
+<path d="M85 85q25-49 89-55 57-5 83 29l-22 30q-49-19-97 5-25 13-53 5z" fill="#d82c32" stroke="#302522" stroke-width="5"/>
+<path d="M85 87q48 18 91-3 42-20 80-1l-8 23q-45-12-79 9-43 19-82-4z" fill="#fff0dc" stroke="#302522" stroke-width="5"/>
+<path d="M229 79q35-1 40 24l-18 25-24-22z" fill="#d82c32" stroke="#302522" stroke-width="5"/>
+<path d="M240 126q17 4 22 22-1 17-16 23-17-5-18-22z" fill="#fff0dc" stroke="#302522" stroke-width="5"/>
+<path d="M125 139q13-11 29-5M184 133q17-9 31 2" stroke="#302522" stroke-width="6" fill="none"/>
+<path d="M121 148q18-12 35 0l-2 19q-17 10-31-2zM181 146q18-12 36 0l-3 20q-17 9-31-3z" fill="#f5e6d5" stroke="#29231f" stroke-width="5"/>
+<g stroke="#263c48" stroke-width="7" fill="none"><rect x="117" y="141" width="44" height="31" rx="12"/><rect x="177" y="140" width="45" height="31" rx="12"/><path d="M161 153q8-7 16 0"/></g>
+<path d="M131 154l9 4m51-5 9 5" stroke="#29231f" stroke-width="4" stroke-linecap="round"/>
+<path d="M170 161q-7 20-1 27l-9 3M145 202q25-16 49-3" fill="none" stroke="#8f5145" stroke-width="5" stroke-linecap="round"/>
+<path d="M150 221q22-17 42-2-14 22-42 2z" fill="#fff0dc" stroke="#302522" stroke-width="4"/>
+<path d="M145 215q-8 6-11 13m67-15q9 6 12 13" stroke="#fff0dc" stroke-width="6" stroke-linecap="round"/>
+<path d="M107 181q-14 21 3 37 10 9 25-1l14-13q-5-16-20-20z" fill="url(#skin)" stroke="#302522" stroke-width="5"/>
+<path d="M123 190q-8 7-8 17m16-16q-5 8-4 17" stroke="#9a5e4b" stroke-width="4" stroke-linecap="round"/>
+<path d="M84 278q14-23 31-13 14 11 7 28H78z" fill="#fff0dc" stroke="#302522" stroke-width="5"/>
+<path d="M150 255q15-10 31 0l-15 18z" fill="#fff0dc" stroke="#302522" stroke-width="4"/>
+<path d="M145 266l-8 20m53-20 9 20" stroke="#f3d5a6" stroke-width="4"/>
+</svg>
