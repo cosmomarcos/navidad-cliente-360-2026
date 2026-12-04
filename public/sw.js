@@ -1,5 +1,5 @@
-const CACHE = "navidad-pyme-shell-v2.11.46";
-const SHELL = ["/", "/css/styles.css?v=2.11.46", "/js/app.js?v=2.11.46", "/js/participants.js", "/js/michi.js?v=2.11.46", "/manifest.webmanifest", "/icons/icon.svg"];
+const CACHE = "navidad-pyme-shell-v2.11.47";
+const SHELL = ["/", "/css/styles.css?v=2.11.47", "/js/app.js?v=2.11.47", "/js/participants.js", "/js/michi.js?v=2.11.47", "/manifest.webmanifest", "/icons/icon.svg", "/images/santa-decepcion-anteojos.svg"];
 self.addEventListener("install", event => event.waitUntil((async () => {
   const cache = await caches.open(CACHE);
   await cache.addAll(SHELL);
