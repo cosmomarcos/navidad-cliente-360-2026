@@ -1492,3 +1492,9 @@ body:has(#join-card:not(.hidden)) #join-card{margin-bottom:18px}
 #michi-admin-settings #michi-bark-form label{display:grid;gap:8px;color:#fff3e8}
 #michi-admin-settings #michi-bark-file{display:block;max-width:100%;color:#fff;font-size:13px}
 #michi-admin-settings #michi-bark-status{color:#d5c4d3;font-size:12px}
+
+
+/* Santa ilustrado en la tarjeta de información del intercambio */
+.exchange-detail-row-grill{position:relative;align-items:center;min-height:116px;padding-right:0;}
+.exchange-santa-illustration{display:block;width:clamp(104px,30vw,150px);height:auto;max-height:148px;object-fit:contain;object-position:center;flex:0 0 auto;margin-left:auto;}
+@media(max-width:420px){.exchange-detail-row-grill{gap:8px}.exchange-santa-illustration{width:112px;max-height:124px}}
