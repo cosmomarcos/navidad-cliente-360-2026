@@ -4,7 +4,7 @@ Aplicación PWA para organizar el intercambio navideño del equipo Cliente 360. 
 
 ## Versión
 
-**2.11.46 — Puntajes reservados para el administrador y retos extendidos hasta las 10:00 a. m.**
+**2.11.47 — Horario del intercambio actualizado e ilustración de Santa con anteojos.**
 
 ## Funcionalidades
 
