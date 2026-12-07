@@ -916,7 +916,8 @@ if(url.pathname==="/api/duckhunt/home-background"&&request.method==="GET"){
         if(resetMap.has(item.id)&&item.id!=="son_webadas")item.progress=Math.max(0,Number(item.progress||0)-resetMap.get(item.id));
       }
       const completedCount=definitions.filter(item=>item.progress>=item.target).length;
-      definitions.push({id:"christmas_legend",icon:"👑",title:"Leyenda de Navidad",description:"Desbloquea todos los demás logros de esta colección.",reward:100,progress:completedCount,target:definitions.length,detail:completedCount+" de "+definitions.length+" logros"});
+      const legendRequiredCount=20;
+      definitions.push({id:"christmas_legend",icon:"👑",title:"Leyenda de Navidad",description:"Desbloquea los otros 20 logros de esta colección.",reward:100,progress:Math.min(completedCount,legendRequiredCount),target:legendRequiredCount,detail:Math.min(completedCount,legendRequiredCount)+" de "+legendRequiredCount+" logros"});
       for(const achievement of definitions){
         if(achievement.progress>=achievement.target){
           await env.DB.prepare("INSERT OR IGNORE INTO spirit_points (id,edition_id,user_id,source_type,source_id,points,description) VALUES (?,?,?,?,?,?,?)").bind(crypto.randomUUID(),member.edition_id,user.id,"achievement",achievement.id,achievement.reward,"Logro desbloqueado: "+achievement.title).run();
