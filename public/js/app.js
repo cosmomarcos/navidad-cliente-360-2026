@@ -597,13 +597,30 @@ async function renderAchievementsTab(){
 async function loadSpiritPdfLibrary(){
  if(window.jspdf?.jsPDF)return window.jspdf.jsPDF;
  if(window.__spiritPdfLoading)return window.__spiritPdfLoading;
- window.__spiritPdfLoading=new Promise((resolve,reject)=>{
-  const script=document.createElement("script");script.src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.2/jspdf.umd.min.js";script.async=true;
-  script.onload=()=>window.jspdf?.jsPDF?resolve(window.jspdf.jsPDF):reject(new Error("No se pudo inicializar el generador PDF."));
-  script.onerror=()=>reject(new Error("No se pudo cargar el generador PDF. Comprueba tu conexión."));
-  document.head.appendChild(script);
- });
- return window.__spiritPdfLoading;
+ window.__spiritPdfLoading=(async()=>{
+  const sources=[
+   "https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.2/jspdf.umd.min.js",
+   "https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js",
+   "https://unpkg.com/jspdf@2.5.2/dist/jspdf.umd.min.js"
+  ];
+  let lastError;
+  for(const src of sources){
+   if(window.jspdf?.jsPDF)return window.jspdf.jsPDF;
+   try{
+    await new Promise((resolve,reject)=>{
+     const script=document.createElement("script");script.src=src;script.async=true;
+     const timeout=setTimeout(()=>{script.remove();reject(new Error("Tiempo de espera agotado al cargar "+new URL(src).hostname));},12000);
+     script.onload=()=>{clearTimeout(timeout);window.jspdf?.jsPDF?resolve():reject(new Error("La biblioteca cargó, pero no se inicializó."));};
+     script.onerror=()=>{clearTimeout(timeout);script.remove();reject(new Error("No se pudo acceder a "+new URL(src).hostname));};
+     document.head.appendChild(script);
+    });
+    if(window.jspdf?.jsPDF)return window.jspdf.jsPDF;
+   }catch(error){lastError=error;}
+  }
+  throw new Error("No se pudo cargar el generador PDF desde ninguna fuente. Revisa tu conexión o inténtalo nuevamente. "+(lastError?.message||""));
+ })();
+ try{return await window.__spiritPdfLoading;}
+ catch(error){window.__spiritPdfLoading=null;throw error;}
 }
 async function buildSpiritFinalPdf(data){
  const JsPDF=await loadSpiritPdfLibrary(),doc=new JsPDF({orientation:"portrait",unit:"mm",format:"a4"});
