@@ -634,10 +634,10 @@ async function buildSpiritFinalPdf(data){
   const stats=Object.entries(byType).sort((a,b)=>b[1]-a[1]).slice(0,4);
   let sy=177;for(const [type,pts] of stats){text(clean(type.replace(/_/g," ").toUpperCase()),22,sy,7,muted,"bold");text("+"+rounded(pts)+" pts",187,sy,8,gold,"bold",{align:"right"});doc.setDrawColor(70,100,83);doc.line(22,sy+3,187,sy+3);sy+=11;}
   text("CRÓNICA DE PUNTOS",18,sy+5,8,gold,"bold");let y=sy+15;
-  for(const event of events.slice(0,9)){if(y>258){doc.addPage();bg();text("CONTINÚA TU REWIND",18,36,9,gold,"bold");y=50;}const line=clean(event.description||event.source_type);text(fmtDate(event.created_at),20,y,6.5,muted);text((Number(event.points)>=0?"+":"")+rounded(event.points)+" pts",188,y,8,gold,"bold",{align:"right"});y=wrapped(line,20,y+5,158,8,cream,"normal",4)+5;}
+  for(const event of events){if(y>258){doc.addPage();bg();text("CONTINÚA TU REWIND",18,36,9,gold,"bold");y=50;}const line=clean(event.description||event.source_type);text(fmtDate(event.created_at),20,y,6.5,muted);text((Number(event.points)>=0?"+":"")+rounded(event.points)+" pts",188,y,8,gold,"bold",{align:"right"});y=wrapped(line,20,y+5,158,8,cream,"normal",4)+5;}
   if(!events.length)wrapped("No hay movimientos individuales registrados para este participante.",20,y,165,8,muted);
   const stories=[...(person.submissions||[]).map(s=>({date:s.created_at,title:s.challenge_title,caption:s.caption,kind:"RETO"})),...(person.bonusSubmissions||[]).map(s=>({date:s.created_at,title:s.challenge_title,caption:s.caption,kind:"BONUS"}))].sort((a,b)=>String(a.date).localeCompare(String(b.date)));
-  if(stories.length){if(y>245){doc.addPage();bg();y=38;}text("LO QUE COMPARTISTE",18,y+3,8,gold,"bold");y+=13;for(const story of stories.slice(0,5)){if(y>263){doc.addPage();bg();y=36;}text(fmtDate(story.date)+" · "+story.kind,20,y,6.5,muted);y=wrapped(clean(story.title),20,y+5,168,8,gold,"bold",4)+1;y=wrapped(clean(story.caption)||"Participación registrada.",20,y,168,7.5,cream,"normal",4)+5;}}
+  if(stories.length){if(y>245){doc.addPage();bg();y=38;}text("LO QUE COMPARTISTE",18,y+3,8,gold,"bold");y+=13;for(const story of stories){if(y>263){doc.addPage();bg();y=36;}text(fmtDate(story.date)+" · "+story.kind,20,y,6.5,muted);y=wrapped(clean(story.title),20,y+5,168,8,gold,"bold",4)+1;y=wrapped(clean(story.caption)||"Participación registrada.",20,y,168,7.5,cream,"normal",4)+5;}}
   pageFooter(index+2,"Tu camino también es parte de la historia.");
  }
  function drawDiploma(person,index){
