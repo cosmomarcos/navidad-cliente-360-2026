@@ -4,7 +4,7 @@ Aplicación PWA para organizar el intercambio navideño del equipo Cliente 360. 
 
 ## Versión
 
-**2.11.47 — Horario del intercambio actualizado e ilustración de Santa con anteojos.**
+**2.11.48 — Corrección del desbloqueo y entrega automática de 100 puntos de Leyenda de Navidad a participantes que completaron los otros 20 logros.**
 
 ## Funcionalidades
 
