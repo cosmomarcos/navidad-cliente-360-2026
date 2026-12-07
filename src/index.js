@@ -2028,7 +2028,7 @@ if(url.pathname==="/api/duckhunt/home-background"&&request.method==="GET"){
     }
     return json({ error: "Ruta de comunidad no encontrada." }, 404);
   }
-  if (url.pathname.startsWith("/api/wishes")) {
+  if (url.pathname.startsWith("/api/wishes") || url.pathname === "/api/admin/wishes/selected") {
     const user = await currentUser(request, env);
     if (!user) return json({ error: "Inicia sesión primero." }, 401);
     await ensureWishesSchema(env);
