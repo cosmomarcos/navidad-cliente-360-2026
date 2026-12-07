@@ -613,7 +613,7 @@ async function buildSpiritFinalPdf(data){
  const rounded=(n)=>Math.round(Number(n)||0).toLocaleString("es-PE");
  function bg(){doc.setFillColor(...deep);doc.rect(0,0,W,H,"F");doc.setFillColor(...green);doc.circle(105,28,68,"F");doc.setDrawColor(...gold);doc.setLineWidth(.45);doc.circle(105,28,61,"S");doc.setTextColor(...gold);doc.setFont("helvetica","bold");doc.setFontSize(8);doc.text("NAVIDAD PYME  ·  2026",W/2,14,{align:"center"});}
  function text(value,x,y,size=10,color=cream,style="normal",opts={}){doc.setFont("helvetica",style);doc.setFontSize(size);doc.setTextColor(...color);doc.text(String(value||""),x,y,opts);}
- function wrapped(value,x,y,maxWidth,size=9,color=cream,style="normal",leading=4.8){doc.setFont("helvetica",style);doc.setFontSize(size);doc.setTextColor(...color);const lines=doc.splitTextToSize(String(value||""),maxWidth);doc.text(lines,x,y);return y+lines.length*leading;}
+ function wrapped(value,x,y,maxWidth,size=9,color=cream,style="normal",leading=4.8,opts={}){doc.setFont("helvetica",style);doc.setFontSize(size);doc.setTextColor(...color);const lines=doc.splitTextToSize(String(value||""),maxWidth);doc.text(lines,x,y,opts);return y+lines.length*leading;}
  function card(x,y,w,h,fill=[24,68,54]){doc.setFillColor(...fill);doc.roundedRect(x,y,w,h,4,4,"F");}
  function pageFooter(n,label){doc.setDrawColor(...gold);doc.setLineWidth(.25);doc.line(15,282,195,282);text(label,15,289,7,muted);text(String(n).padStart(2,"0"),195,289,8,gold,"bold",{align:"right"});}
  function pageTitle(kicker,title,subtitle){bg();text(kicker,18,43,8,gold,"bold");text(title,18,59,23,cream,"bold");wrapped(subtitle,18,69,174,9,muted,"normal",5);}
@@ -645,7 +645,7 @@ async function buildSpiritFinalPdf(data){
   text("DIPLOMA DE RECONOCIMIENTO",W/2,54,10,gold,"bold",{align:"center"});text("ESPÍRITU NAVIDEÑO",W/2,77,23,cream,"bold",{align:"center"});
   const place=person.place==="Último"?"ESPÍRITU INDOMABLE":person.rank===1?"PRIMER LUGAR":person.rank===2?"SEGUNDO LUGAR":"TERCER LUGAR";
   text(place,W/2,103,12,gold,"bold",{align:"center"});
-  wrapped("Se reconoce a",W/2,124,160,10,muted,"normal",5);
+  wrapped("Se reconoce a",W/2,124,160,10,muted,"normal",5,{align:"center"});
   text(clean(person.display_name),W/2,145,19,cream,"bold",{align:"center"});
   doc.setDrawColor(...gold);doc.line(40,154,170,154);
   wrapped(person.place==="Último"?"Por mantener viva la competencia, sumar cada experiencia y recordarnos que el verdadero espíritu está en participar.":"Por su destacada participación, constancia y entusiasmo, que lo llevaron a conquistar este lugar en el podio navideño.",W/2,171,148,10,cream,"normal",6,{align:"center"});
