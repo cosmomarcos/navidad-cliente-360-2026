@@ -326,7 +326,7 @@ function renderMemberApp(){
  app.innerHTML=`<section class="member-home" id="member-tab-content">${homeMarkup}${rozviAnnouncement}${divorzhinhaAnnouncement}${duckHuntAnnouncement}${michiAnnouncement}</section><nav class="bottom-nav" aria-label="Menú principal"><button class="active" data-tab="home"><span>⌂</span>Inicio</button>${homeOnly?"":'<button data-tab="secret"><span>🎁</span>Mi secreto <span class="nav-unread-badge" id="secret-unread-badge" hidden></span></button><button data-tab="community" aria-label="Mensajes"><span>✉️</span>Mensajes</button><button data-tab="wishes"><span>💝</span>Deseos <span class="nav-unread-badge" id="wishes-unread-badge" hidden></span></button><button data-tab="spirit"><span>🎄</span>Espíritu <span class="nav-unread-badge" id="spirit-unread-badge" hidden></span></button><button data-tab="achievements"><span>🏆</span>Logros</button><button data-tab="profile"><span>👥</span>Mi equipo</button>'+(currentUser.isPrimaryAdmin?'<button data-tab="admin-settings"><span>⚙️</span>Ajustes</button>':"")}</nav>`;
  if(!homeOnly&&currentUser.membership?.team_name==="Cliente 360") initRozviGame();
  if(!homeOnly&&currentUser.membership?.team_name==="Cliente 360"){initDivorzhinhaGame();loadDivorzhinhaHomeArt();initDuckHuntGame();loadNikeHuntHomeArt();}
- if(!homeOnly&&currentUser.membership?.team_name==="Cliente 360"){import("./michi.js?v=2.11.45").then(m=>m.initMichiGame()).catch(e=>console.error("MICHI VS DOG init:",e));}
+ if(!homeOnly&&currentUser.membership?.team_name==="Cliente 360"){import("./michi.js?v=2.11.48").then(m=>m.initMichiGame()).catch(e=>console.error("MICHI VS DOG init:",e));}
  if(isOnboarding)loadOnboardingHome();else loadClient360HomePhoto();
  if(!homeOnly)startActivityHeartbeat();
  updateMemberCountdown(currentUser.membership?.event_date);
@@ -596,6 +596,25 @@ async function renderAchievementsTab(){
 }
 async function renderSpiritTab(dataOverride=null){
  const home=$("#member-app .member-home");if(!home)return;
+ const teamName=currentUser?.membership?.team_name||"";
+ const spiritCutoff=teamName==="Cliente 360"?Date.parse("2026-12-07T15:00:00.000Z"):teamName==="Onboarding Digital"?Date.parse("2026-12-10T04:00:00.000Z"):null;
+ if(spiritCutoff!==null&&Date.now()>=spiritCutoff){
+  home.innerHTML='<section class="spirit-final-announcement"><div class="spirit-heading"><span>🎄</span><div><p class="kicker">NAVIDAD PYME · 2026</p><h2>Espíritu Navideño</h2></div></div><div class="edition-empty-state"><span>🏆</span><h2>EL GANADOR YA SE DEFINIÓ, DESCUBRELO ESTE VIERNES</h2></div>'+(currentUser?.isPrimaryAdmin?'<button type="button" class="admin-action" id="spirit-final-podium-download">⬇ DESCARGAR PODIO FINAL</button><p id="spirit-final-podium-feedback" role="status"></p>':'')+'</section>';
+  $("#spirit-final-podium-download")?.addEventListener("click",async buttonEvent=>{
+   const button=buttonEvent.currentTarget,feedback=$("#spirit-final-podium-feedback");button.disabled=true;button.textContent="Preparando exportación…";
+   try{
+    const data=await api("/api/admin/spirit/final-podium?editionId="+encodeURIComponent(selectedEditionId||currentUser.membership.edition_id),{noMemoryCache:true,timeoutMs:15000});
+    const rows=[["Intercambio",data.teamName],["Edición",data.editionTitle],["Generado",data.generatedAt],["Participantes",data.participants],[],["Puesto","Participante","Puntaje"]];
+    for(const person of data.ranking||[])rows.push([person.place,person.display_name,person.points]);
+    const csv="\\uFEFF"+rows.map(row=>row.map(value=>'"'+String(value??"").replace(/"/g,'""')+'"').join(",")).join("\\r\\n");
+    const blob=new Blob([csv],{type:"text/csv;charset=utf-8"}),url=URL.createObjectURL(blob),a=document.createElement("a");
+    a.href=url;a.download="podio-final-"+String(data.teamName||"intercambio").toLowerCase().replace(/[^a-z0-9]+/g,"-")+".csv";document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
+    if(feedback)feedback.textContent="Podio final exportado correctamente.";
+   }catch(error){if(feedback)feedback.textContent=error.message||"No se pudo exportar el podio.";}
+   finally{button.disabled=false;button.textContent="⬇ DESCARGAR PODIO FINAL";}
+  });
+  return;
+ }
  home.innerHTML='<div class="spirit-heading"><span>🎄</span><div><p class="kicker">NAVIDAD PYME · 2026</p><h2>Espíritu Navideño</h2><p>Comparte, participa y contagia la alegría de estas fiestas. ¡El primer puesto se llevará un premio sorpresa!</p></div></div>'+'<div id="spirit-content"><div class="tab-skeleton"><span></span><span></span><span></span></div></div>';
  try{
   const spiritCacheKey="spirit-board:"+selectedEditionId+":"+currentUser.user.id;
@@ -1225,9 +1244,8 @@ async function renderAdmin(){
    <select id="admin-edition-select" class="admin-edition-select">${editions.map(item=>`<option value="${esc(item.id)}" ${item.id===selectedEditionId?"selected":""}>${esc(item.team_name)} · ${esc(item.year)} · ${esc(item.participants)} participantes</option>`).join("")}</select>
    <div class="admin-team-actions">
     ${editions.some(item=>item.team_name==="Onboarding Digital")?"":'<button class="admin-action" data-create-team="Onboarding Digital" type="button">＋ Crear intercambio Onboarding Digital</button>'}
-    ${editions.some(item=>item.team_name==="Préstamos Digitales")?"":'<button class="admin-action" data-create-team="Préstamos Digitales" type="button">＋ Crear intercambio Préstamos Digitales</button>'}
    </div>
-   <div class="admin-invite-actions"><button class="admin-action" id="new-invite" type="button" ${selected?"":"disabled"}>＋ Generar invitación para ${esc(selected?.team_name||"el equipo")}</button></div>
+   <div class="admin-invite-actions">${selected?.team_name==="Préstamos Digitales"?'<button class="admin-action" id="archive-loans-edition" type="button">📦 Archivar Préstamos Digitales</button>':`<button class="admin-action" id="new-invite" type="button" ${selected?"":"disabled"}>＋ Generar invitación para ${esc(selected?.team_name||"el equipo")}</button>`}</div>
    <div id="admin-result" aria-live="polite"></div>
    <p class="invite-note">Cada equipo tiene su propia edición y enlace. Crear una invitación en un equipo no revoca la del otro.</p>
   </section>`;
@@ -1242,6 +1260,12 @@ async function renderAdmin(){
     target.disabled=false;target.textContent="＋ Crear intercambio "+teamName;
    }
   }));
+  $("#archive-loans-edition")?.addEventListener("click",async ev=>{
+   if(!confirm("¿Archivar Préstamos Digitales? Se ocultará como intercambio activo y se revocarán sus invitaciones. Los participantes, puntajes e historial se conservarán."))return;
+   const button=ev.currentTarget;button.disabled=true;button.textContent="Archivando…";
+   try{await api("/api/admin/editions/archive",{method:"POST",body:JSON.stringify({editionId:selectedEditionId})});selectedEditionId=editions.find(item=>item.team_name!=="Préstamos Digitales")?.id||"";localStorage.setItem("navidad_selected_edition",selectedEditionId);apiMemoryCache.clear();await renderAdmin();}
+   catch(error){const result=$("#admin-result");if(result)result.innerHTML='<p class="admin-invite-error">'+esc(error.message)+'</p>';button.disabled=false;button.textContent="📦 Archivar Préstamos Digitales";}
+  });
   $("#new-invite")?.addEventListener("click",async ev=>{
    const button=ev.currentTarget,result=$("#admin-result");button.disabled=true;button.textContent="Generando…";
    try{

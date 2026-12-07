@@ -370,6 +370,12 @@ async function getSpiritAchievementProgress(env,editionId,userId,achievementId){
   }
   return Number(progress[achievementId]||0);
 }
+function spiritClosureAt(teamName){
+ if(teamName==="Cliente 360")return Date.parse("2026-12-07T15:00:00.000Z");
+ if(teamName==="Onboarding Digital")return Date.parse("2026-12-10T04:00:00.000Z");
+ return null;
+}
+function isSpiritClosed(teamName,now=Date.now()){const cutoff=spiritClosureAt(teamName);return cutoff!==null&&now>=cutoff;}
 function spiritLimaDay(value) {
   return new Intl.DateTimeFormat("en-CA",{timeZone:"America/Lima",year:"numeric",month:"2-digit",day:"2-digit"}).format(value);
 }
@@ -403,6 +409,8 @@ const SPIRIT_DAILY_CATALOG = [
   {title:"Trivia: el Grinch",description:"Demuestra cuánto recuerdas del clásico personaje verde.",type:"trivia",config:{question:"¿De qué color es el Grinch?",options:["Verde","Azul","Rojo","Morado"],correctAnswer:"Verde"}}
 ];
 async function createAutomaticSpiritDailyChallenge(env, editionId, {force=false, createdBy=null}={}) {
+  const editionTeam=await env.DB.prepare("SELECT w.name AS team_name FROM editions e JOIN workspace w ON w.id=e.workspace_id WHERE e.id=?").bind(editionId).first();
+  if(isSpiritClosed(editionTeam?.team_name))return null;
   await ensureSpiritSchema(env);
   const active=await env.DB.prepare("SELECT id,title FROM spirit_challenges WHERE edition_id=? AND challenge_kind='daily' AND starts_at<=datetime('now') AND ends_at>datetime('now') ORDER BY starts_at DESC LIMIT 1").bind(editionId).first();
   if(active)return {created:false,reason:"active",challenge:active};
@@ -540,8 +548,8 @@ async function getAdminEdition(env, url) {
 
 async function getParticipantEdition(env,user,url){
  const requestedId=url.searchParams.get("editionId");
- if(requestedId)return env.DB.prepare("SELECT em.id,em.edition_id,em.status,e.title,e.year,e.event_date,e.budget_amount,e.currency,w.name AS team_name,e.status AS edition_status FROM edition_members em JOIN editions e ON e.id=em.edition_id JOIN workspace w ON w.id=e.workspace_id WHERE em.user_id=? AND em.edition_id=? AND em.status='confirmed'").bind(user.id,requestedId).first();
- return env.DB.prepare("SELECT em.id,em.edition_id,em.status,e.title,e.year,e.event_date,e.budget_amount,e.currency,w.name AS team_name,e.status AS edition_status FROM edition_members em JOIN editions e ON e.id=em.edition_id JOIN workspace w ON w.id=e.workspace_id WHERE em.user_id=? AND em.status='confirmed' ORDER BY em.joined_at DESC LIMIT 1").bind(user.id).first();
+ if(requestedId)return env.DB.prepare("SELECT em.id,em.edition_id,em.status,e.title,e.year,e.event_date,e.budget_amount,e.currency,w.name AS team_name,e.status AS edition_status FROM edition_members em JOIN editions e ON e.id=em.edition_id JOIN workspace w ON w.id=e.workspace_id WHERE em.user_id=? AND em.edition_id=? AND em.status='confirmed' AND e.status<>'completed'").bind(user.id,requestedId).first();
+ return env.DB.prepare("SELECT em.id,em.edition_id,em.status,e.title,e.year,e.event_date,e.budget_amount,e.currency,w.name AS team_name,e.status AS edition_status FROM edition_members em JOIN editions e ON e.id=em.edition_id JOIN workspace w ON w.id=e.workspace_id WHERE em.user_id=? AND em.status='confirmed' AND e.status<>'completed' ORDER BY em.joined_at DESC LIMIT 1").bind(user.id).first();
 }
 
 async function isHomeOnlyAccount(env,user) {
@@ -552,7 +560,7 @@ async function isHomeOnlyAccount(env,user) {
 }
 
 async function handleApi(request, env, url) {
-  if (request.method === "GET" && url.pathname === "/api/health") return json({ ok: true, app: env.APP_NAME, version: "2.11.44" });
+  if (request.method === "GET" && url.pathname === "/api/health") return json({ ok: true, app: env.APP_NAME, version: "2.11.48" });
   // Acceso mínimo de solo lectura: David Sánchez y Juan José Soto únicamente pueden consultar Inicio.
   const routeIsAuth = url.pathname === "/api/auth/google" || url.pathname === "/api/auth/logout" || url.pathname === "/api/me";
   if (!routeIsAuth) {
@@ -897,12 +905,13 @@ if(url.pathname==="/api/duckhunt/home-background"&&request.method==="GET"){
   }
 
   if (url.pathname.startsWith("/api/spirit/")) {
-    // Revoca una sola vez los puntos históricos de DIVORZINHA al entrar a Espíritu.
+    // Cierre definitivo por equipo: después de la hora acordada no se admiten lecturas ni escrituras.
     await ensureDivorzhinhaSchema(env);
     const user = await currentUser(request, env);
     if (!user) return json({ error: "Inicia sesión primero." }, 401);
     const member=await getParticipantEdition(env,user,url);
     if (!member) return json({ error: "Necesitas una participación activa para entrar a Espíritu Navideño." }, 403);
+    if(isSpiritClosed(member.team_name))return json({closed:true,message:"EL GANADOR YA SE DEFINIÓ, DESCUBRELO ESTE VIERNES"},410);
     if(request.method==="GET"&&url.pathname==="/api/spirit/achievements"){
       const achievementStart="2026-11-13 05:00:00"; // 00:00, hora Perú.
       await ensureWishesSchema(env);
@@ -1615,13 +1624,23 @@ if(url.pathname==="/api/duckhunt/home-background"&&request.method==="GET"){
       return json({ok:true,config});
     }
     if (request.method === "GET" && url.pathname === "/api/admin/editions") {
-      const result = await env.DB.prepare("SELECT e.id, e.title, e.year, e.budget_amount, e.currency, e.event_date, e.status, w.name AS team_name, (SELECT COUNT(*) FROM edition_members em WHERE em.edition_id=e.id AND em.status='confirmed') AS participants FROM editions e JOIN workspace w ON w.id=e.workspace_id ORDER BY e.created_at ASC").all();
+      const result = await env.DB.prepare("SELECT e.id, e.title, e.year, e.budget_amount, e.currency, e.event_date, e.status, w.name AS team_name, (SELECT COUNT(*) FROM edition_members em WHERE em.edition_id=e.id AND em.status='confirmed') AS participants FROM editions e JOIN workspace w ON w.id=e.workspace_id WHERE e.status<>'completed' ORDER BY e.created_at ASC").all();
       return json({ editions: result.results || [] });
+    }
+    if(request.method==="POST"&&url.pathname==="/api/admin/editions/archive"){
+      const body=await request.json().catch(()=>({})),editionId=String(body.editionId||"");
+      const edition=await env.DB.prepare("SELECT e.id,w.name AS team_name FROM editions e JOIN workspace w ON w.id=e.workspace_id WHERE e.id=?").bind(editionId).first();
+      if(!edition||edition.team_name!=="Préstamos Digitales")return json({error:"Solo se puede archivar el intercambio Préstamos Digitales."},404);
+      await env.DB.batch([
+        env.DB.prepare("UPDATE editions SET status='completed' WHERE id=?").bind(edition.id),
+        env.DB.prepare("UPDATE invitations SET revoked_at=datetime('now') WHERE edition_id=? AND revoked_at IS NULL").bind(edition.id)
+      ]);
+      return json({ok:true,archived:true,message:"Préstamos Digitales archivado. Participantes, puntajes e historial se conservaron."});
     }
     if (request.method === "POST" && url.pathname === "/api/admin/editions") {
       const body = await request.json();
       const teamName = String(body.teamName || "").trim();
-      if (!["Cliente 360", "Onboarding Digital", "Préstamos Digitales"].includes(teamName)) return json({ error: "Equipo no válido." }, 400);
+      if (!["Cliente 360", "Onboarding Digital"].includes(teamName)) return json({ error: "Equipo no válido." }, 400);
       const existing = await env.DB.prepare("SELECT e.id FROM editions e JOIN workspace w ON w.id=e.workspace_id WHERE w.name=? AND e.year=?").bind(teamName, Number(body.year || 2026)).first();
       if (existing) return json({ error: "Este equipo ya tiene un intercambio configurado." }, 409);
       const year = Number(body.year || 2026), budget = body.budgetAmount === "" || body.budgetAmount == null ? null : Number(body.budgetAmount);
@@ -1825,6 +1844,18 @@ if(url.pathname==="/api/duckhunt/home-background"&&request.method==="GET"){
       }
     }
 
+    if(request.method==="GET"&&url.pathname==="/api/admin/spirit/final-podium"){
+      if(!isPrimaryAdmin(user))return json({error:"Solo el administrador principal puede exportar el podio final."},403);
+      const edition=await getAdminEdition(env,url);
+      if(!edition)return json({error:"No hay una edición seleccionada."},404);
+      const team=await env.DB.prepare("SELECT w.name AS team_name FROM editions e JOIN workspace w ON w.id=e.workspace_id WHERE e.id=?").bind(edition.id).first();
+      if(!["Cliente 360","Onboarding Digital"].includes(team?.team_name))return json({error:"La exportación final solo está habilitada para Cliente 360 y Onboarding Digital."},403);
+      await ensureSpiritSchema(env);await ensureParticipantProfilesSchema(env);
+      const result=await env.DB.prepare("SELECT u.id AS user_id,COALESCE(NULLIF(TRIM(COALESCE(p.first_name,'') || ' ' || COALESCE(p.last_name,'')),''),u.display_name) AS display_name,COALESCE((SELECT SUM(sp.points) FROM spirit_points sp WHERE sp.edition_id=em.edition_id AND sp.user_id=em.user_id),0) AS points FROM edition_members em JOIN users u ON u.id=em.user_id LEFT JOIN participant_profiles p ON p.user_id=u.id WHERE em.edition_id=? AND em.status='confirmed' ORDER BY points DESC,display_name COLLATE NOCASE").bind(edition.id).all();
+      const ranking=(result.results||[]).map((row,index)=>({...row,rank:index+1}));
+      const selected=ranking.length<=3?ranking:[...ranking.slice(0,3),ranking[ranking.length-1]];
+      return json({teamName:team.team_name,editionTitle:edition.title,generatedAt:new Date().toISOString(),participants:ranking.length,ranking:selected.map((row,index)=>({...row,place:index<3?index+1:"Último"}))});
+    }
     if (request.method === "GET" && url.pathname === "/api/admin/status") {
       const edition = await getAdminEdition(env, url);
       const members = edition ? await env.DB.prepare("SELECT COUNT(*) AS total FROM edition_members WHERE edition_id = ? AND status = 'confirmed'").bind(edition.id).first() : { total: 0 };
