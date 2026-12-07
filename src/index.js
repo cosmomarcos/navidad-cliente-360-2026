@@ -1955,6 +1955,13 @@ if(url.pathname==="/api/duckhunt/home-background"&&request.method==="GET"){
       ]);
       return json({ ok: true, invitationUrl: `${url.origin}/?invite=${token}`, expiresAt });
     }
+    if (url.pathname === "/api/admin/wishes/selected" && request.method === "GET") {
+      if (!(await isPrimaryAdmin(user,env))) return json({error:"Solo el administrador principal puede consultar estas listas."},403);
+      const edition=await getAdminEdition(env,url);
+      if(!edition)return json({error:"No hay una edición seleccionada."},404);
+      const rows=await env.DB.prepare("SELECT w.id,w.title,w.note,w.url,w.created_at,EXISTS(SELECT 1 FROM participant_wish_images i WHERE i.wish_id=w.id) AS has_image,COALESCE(NULLIF(TRIM(COALESCE(p.first_name,'') || ' ' || COALESCE(p.last_name,'')),''),u.display_name) AS owner_name FROM participant_wishes w JOIN users u ON u.id=w.user_id JOIN edition_members em ON em.edition_id=w.edition_id AND em.user_id=w.user_id AND em.status='confirmed' LEFT JOIN participant_profiles p ON p.user_id=u.id WHERE w.edition_id=? AND ((lower(COALESCE(p.first_name,'') || ' ' || COALESCE(p.last_name,'')) LIKE '%paul%' AND lower(COALESCE(p.first_name,'') || ' ' || COALESCE(p.last_name,'')) LIKE '%nike%' AND lower(COALESCE(p.first_name,'') || ' ' || COALESCE(p.last_name,'')) LIKE '%rodriguez%') OR (lower(COALESCE(p.first_name,'') || ' ' || COALESCE(p.last_name,'')) LIKE '%marilyn%' AND lower(COALESCE(p.first_name,'') || ' ' || COALESCE(p.last_name,'')) LIKE '%nicacio%') OR ((lower(COALESCE(p.first_name,'') || ' ' || COALESCE(p.last_name,'')) LIKE '%orqu%' OR lower(COALESCE(p.first_name,'') || ' ' || COALESCE(p.last_name,'')) LIKE '%orquidea%') AND lower(COALESCE(p.first_name,'') || ' ' || COALESCE(p.last_name,'')) LIKE '%carbajal%') OR (lower(u.display_name) LIKE '%paul%' AND lower(u.display_name) LIKE '%nike%' AND lower(u.display_name) LIKE '%rodriguez%') OR (lower(u.display_name) LIKE '%marilyn%' AND lower(u.display_name) LIKE '%nicacio%') OR ((lower(u.display_name) LIKE '%orqu%' OR lower(u.display_name) LIKE '%orquidea%') AND lower(u.display_name) LIKE '%carbajal%')) ORDER BY owner_name COLLATE NOCASE,w.created_at DESC").bind(edition.id).all();
+      return json({editionId:edition.id,wishes:rows.results||[]});
+    }
     return json({ error: "Ruta administrativa no encontrada." }, 404);
   }
   if (url.pathname.startsWith("/api/community")) {
@@ -2032,13 +2039,7 @@ if(url.pathname==="/api/duckhunt/home-background"&&request.method==="GET"){
     const user = await currentUser(request, env);
     if (!user) return json({ error: "Inicia sesión primero." }, 401);
     await ensureWishesSchema(env);
-    if (url.pathname === "/api/admin/wishes/selected" && request.method === "GET") {
-      if (!(await isPrimaryAdmin(user,env))) return json({error:"Solo el administrador principal puede consultar estas listas."},403);
-      const edition=await getAdminEdition(env,url);
-      if(!edition)return json({error:"No hay una edición seleccionada."},404);
-      const rows=await env.DB.prepare("SELECT w.id,w.title,w.note,w.url,w.created_at,EXISTS(SELECT 1 FROM participant_wish_images i WHERE i.wish_id=w.id) AS has_image,COALESCE(NULLIF(TRIM(COALESCE(p.first_name,'') || ' ' || COALESCE(p.last_name,'')),''),u.display_name) AS owner_name FROM participant_wishes w JOIN users u ON u.id=w.user_id JOIN edition_members em ON em.edition_id=w.edition_id AND em.user_id=w.user_id AND em.status='confirmed' LEFT JOIN participant_profiles p ON p.user_id=u.id WHERE w.edition_id=? AND ((lower(COALESCE(p.first_name,'') || ' ' || COALESCE(p.last_name,'')) LIKE '%paul%' AND lower(COALESCE(p.first_name,'') || ' ' || COALESCE(p.last_name,'')) LIKE '%nike%' AND lower(COALESCE(p.first_name,'') || ' ' || COALESCE(p.last_name,'')) LIKE '%rodriguez%') OR (lower(COALESCE(p.first_name,'') || ' ' || COALESCE(p.last_name,'')) LIKE '%marilyn%' AND lower(COALESCE(p.first_name,'') || ' ' || COALESCE(p.last_name,'')) LIKE '%nicacio%') OR ((lower(COALESCE(p.first_name,'') || ' ' || COALESCE(p.last_name,'')) LIKE '%orqu%' OR lower(COALESCE(p.first_name,'') || ' ' || COALESCE(p.last_name,'')) LIKE '%orquidea%') AND lower(COALESCE(p.first_name,'') || ' ' || COALESCE(p.last_name,'')) LIKE '%carbajal%') OR (lower(u.display_name) LIKE '%paul%' AND lower(u.display_name) LIKE '%nike%' AND lower(u.display_name) LIKE '%rodriguez%') OR (lower(u.display_name) LIKE '%marilyn%' AND lower(u.display_name) LIKE '%nicacio%') OR ((lower(u.display_name) LIKE '%orqu%' OR lower(u.display_name) LIKE '%orquidea%') AND lower(u.display_name) LIKE '%carbajal%')) ORDER BY owner_name COLLATE NOCASE,w.created_at DESC").bind(edition.id).all();
-      return json({editionId:edition.id,wishes:rows.results||[]});
-    }
+
     const membership=await getParticipantEdition(env,user,url);
     if (!membership) return json({ error: "Necesitas una participación activa para gestionar tus deseos." }, 403);
     if (request.method === "GET" && url.pathname === "/api/wishes/unread") {
