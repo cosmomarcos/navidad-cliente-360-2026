@@ -560,7 +560,7 @@ async function isHomeOnlyAccount(env,user) {
 }
 
 async function handleApi(request, env, url) {
-  if (request.method === "GET" && url.pathname === "/api/health") return json({ ok: true, app: env.APP_NAME, version: "2.11.48" });
+  if (request.method === "GET" && url.pathname === "/api/health") return json({ ok: true, app: env.APP_NAME, version: "2.11.49" });
   // Acceso mínimo de solo lectura: David Sánchez y Juan José Soto únicamente pueden consultar Inicio.
   const routeIsAuth = url.pathname === "/api/auth/google" || url.pathname === "/api/auth/logout" || url.pathname === "/api/me";
   if (!routeIsAuth) {
@@ -1271,6 +1271,13 @@ if(url.pathname==="/api/duckhunt/home-background"&&request.method==="GET"){
     const user = await currentUser(request, env);
     if (!user) return json({ error: "Inicia sesión con Google primero." }, 401);
     if (!(await isPrimaryAdmin(user, env))) return json({ error: "Esta cuenta no es el administrador principal." }, 403);
+    if(url.pathname.startsWith("/api/admin/spirit/")&&request.method!=="GET"){
+      const spiritEdition=await getAdminEdition(env,url);
+      if(spiritEdition){
+        const spiritTeam=await env.DB.prepare("SELECT w.name AS team_name FROM editions e JOIN workspace w ON w.id=e.workspace_id WHERE e.id=?").bind(spiritEdition.id).first();
+        if(isSpiritClosed(spiritTeam?.team_name))return json({error:"Espíritu Navideño ya cerró para este intercambio. Solo se permite exportar el podio final."},410);
+      }
+    }
 
     if(url.pathname==="/api/admin/divorzhinha/art"&&request.method==="GET"){
       if(!env.MEDIA)return json({error:"El bucket R2 no está vinculado."},503);const object=await env.MEDIA.head("divorzhinha-game/home-background");return json({configured:!!object,fileName:object?.customMetadata?.fileName||null,size:object?.size||0});
@@ -1624,6 +1631,10 @@ if(url.pathname==="/api/duckhunt/home-background"&&request.method==="GET"){
       return json({ok:true,config});
     }
     if (request.method === "GET" && url.pathname === "/api/admin/editions") {
+      await env.DB.batch([
+        env.DB.prepare("UPDATE editions SET status='completed' WHERE status<>'completed' AND workspace_id IN (SELECT id FROM workspace WHERE name='Préstamos Digitales')"),
+        env.DB.prepare("UPDATE invitations SET revoked_at=datetime('now') WHERE revoked_at IS NULL AND edition_id IN (SELECT e.id FROM editions e JOIN workspace w ON w.id=e.workspace_id WHERE w.name='Préstamos Digitales')")
+      ]);
       const result = await env.DB.prepare("SELECT e.id, e.title, e.year, e.budget_amount, e.currency, e.event_date, e.status, w.name AS team_name, (SELECT COUNT(*) FROM edition_members em WHERE em.edition_id=e.id AND em.status='confirmed') AS participants FROM editions e JOIN workspace w ON w.id=e.workspace_id WHERE e.status<>'completed' ORDER BY e.created_at ASC").all();
       return json({ editions: result.results || [] });
     }
@@ -1845,11 +1856,12 @@ if(url.pathname==="/api/duckhunt/home-background"&&request.method==="GET"){
     }
 
     if(request.method==="GET"&&url.pathname==="/api/admin/spirit/final-podium"){
-      if(!isPrimaryAdmin(user))return json({error:"Solo el administrador principal puede exportar el podio final."},403);
+      if(!(await isPrimaryAdmin(user,env)))return json({error:"Solo el administrador principal puede exportar el podio final."},403);
       const edition=await getAdminEdition(env,url);
       if(!edition)return json({error:"No hay una edición seleccionada."},404);
       const team=await env.DB.prepare("SELECT w.name AS team_name FROM editions e JOIN workspace w ON w.id=e.workspace_id WHERE e.id=?").bind(edition.id).first();
       if(!["Cliente 360","Onboarding Digital"].includes(team?.team_name))return json({error:"La exportación final solo está habilitada para Cliente 360 y Onboarding Digital."},403);
+      if(!isSpiritClosed(team.team_name))return json({error:"La exportación final estará disponible al cerrar Espíritu."},409);
       await ensureSpiritSchema(env);await ensureParticipantProfilesSchema(env);
       const result=await env.DB.prepare("SELECT u.id AS user_id,COALESCE(NULLIF(TRIM(COALESCE(p.first_name,'') || ' ' || COALESCE(p.last_name,'')),''),u.display_name) AS display_name,COALESCE((SELECT SUM(sp.points) FROM spirit_points sp WHERE sp.edition_id=em.edition_id AND sp.user_id=em.user_id),0) AS points FROM edition_members em JOIN users u ON u.id=em.user_id LEFT JOIN participant_profiles p ON p.user_id=u.id WHERE em.edition_id=? AND em.status='confirmed' ORDER BY points DESC,display_name COLLATE NOCASE").bind(edition.id).all();
       const ranking=(result.results||[]).map((row,index)=>({...row,rank:index+1}));
