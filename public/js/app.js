@@ -623,54 +623,37 @@ async function loadSpiritPdfLibrary(){
  catch(error){window.__spiritPdfLoading=null;throw error;}
 }
 async function buildSpiritFinalPdf(data){
- const JsPDF=await loadSpiritPdfLibrary(),doc=new JsPDF({orientation:"portrait",unit:"mm",format:"a4"});
- const W=210,H=297,green=[17,55,43],deep=[9,34,29],gold=[211,174,93],cream=[250,245,231],muted=[103,119,107],white=[255,255,255];
- const people=data.ranking||[],winners=people.filter(p=>p.rank<=3),last=people.find(p=>p.place==="Último"),fmtDate=value=>{if(!value)return"Fecha no registrada";const d=new Date(String(value).replace(" ","T")+"Z");return Number.isNaN(d.getTime())?String(value):d.toLocaleString("es-PE",{dateStyle:"medium",timeStyle:"short",timeZone:"America/Lima"});};
- const clean=value=>String(value??"").replace(/[\r\n]+/g," ").trim();
- const rounded=(n)=>Math.round(Number(n)||0).toLocaleString("es-PE");
- function bg(){doc.setFillColor(...deep);doc.rect(0,0,W,H,"F");doc.setFillColor(...green);doc.circle(105,28,68,"F");doc.setDrawColor(...gold);doc.setLineWidth(.45);doc.circle(105,28,61,"S");doc.setTextColor(...gold);doc.setFont("helvetica","bold");doc.setFontSize(8);doc.text("NAVIDAD PYME  ·  2026",W/2,14,{align:"center"});}
- function text(value,x,y,size=10,color=cream,style="normal",opts={}){doc.setFont("helvetica",style);doc.setFontSize(size);doc.setTextColor(...color);doc.text(String(value||""),x,y,opts);}
- function wrapped(value,x,y,maxWidth,size=9,color=cream,style="normal",leading=4.8,opts={}){doc.setFont("helvetica",style);doc.setFontSize(size);doc.setTextColor(...color);const lines=doc.splitTextToSize(String(value||""),maxWidth);doc.text(lines,x,y,opts);return y+lines.length*leading;}
- function card(x,y,w,h,fill=[24,68,54]){doc.setFillColor(...fill);doc.roundedRect(x,y,w,h,4,4,"F");}
- function pageFooter(n,label){doc.setDrawColor(...gold);doc.setLineWidth(.25);doc.line(15,282,195,282);text(label,15,289,7,muted);text(String(n).padStart(2,"0"),195,289,8,gold,"bold",{align:"right"});}
- function pageTitle(kicker,title,subtitle){bg();text(kicker,18,43,8,gold,"bold");text(title,18,59,23,cream,"bold");wrapped(subtitle,18,69,174,9,muted,"normal",5);}
- function drawPodium(){
-  pageTitle("EL GRAN REWIND","Una historia de espíritu","Cada punto guarda una historia. Este es el recuerdo de quienes llegaron más alto.");
-  const podium=[{p:winners.find(x=>x.rank===2),x:20,y:132,h:57,medal:"2"},{p:winners.find(x=>x.rank===1),x:76,y:108,h:81,medal:"1"},{p:winners.find(x=>x.rank===3),x:132,y:132,h:57,medal:"3"}];
-  for(const item of podium){if(!item.p)continue;card(item.x,item.y,56,item.h,item.medal==="1"?[91,70,35]:[24,68,54]);doc.setDrawColor(...gold);doc.setLineWidth(.7);doc.roundedRect(item.x,item.y,56,item.h,4,4,"S");text(item.medal,item.x+28,item.y+15,18,gold,"bold",{align:"center"});const name=doc.splitTextToSize(clean(item.p.display_name),48);text(name.slice(0,2),item.x+28,item.y+28,8,cream,"bold",{align:"center"});text(rounded(item.p.points)+" pts",item.x+28,item.y+item.h-8,10,gold,"bold",{align:"center"});}
-  card(20,205,170,38,[24,68,54]);text("LA COMUNIDAD",30,218,8,gold,"bold");text(rounded(data.participants)+" participantes · "+people.length+" protagonistas en este resumen",30,229,9,cream);
-  if(last){card(20,251,170,20,[65,42,37]);text("EL ÚLTIMO LUGAR · "+clean(last.display_name)+" · "+rounded(last.points)+" pts",27,263,8,cream,"bold");}
-  pageFooter(1,"El espíritu se construye entre todos.");
- }
- function drawRewind(person,index){
-  doc.addPage();pageTitle("TU NAVIDAD EN DATOS","El rewind de "+clean(person.display_name).slice(0,28),"Un recorrido por los retos, logros y puntos que marcaron tu camino.");
-  card(18,88,174,35,[24,68,54]);text("PUNTAJE FINAL",27,101,8,gold,"bold");text(rounded(person.points)+" PUNTOS",27,115,19,cream,"bold");text("PUESTO "+(person.place==="Último"?"FINAL":person.place),181,110,9,gold,"bold",{align:"right"});
-  text("TU IDENTIDAD EN EL INTERCAMBIO",18,139,8,gold,"bold");wrapped(clean(person.email),18,147,174,9,cream);
-  const events=person.pointHistory||[],total=events.length,byType={};for(const event of events)byType[event.source_type]=(byType[event.source_type]||0)+Number(event.points||0);
-  text("TUS MOMENTOS CLAVE",18,166,8,gold,"bold");
-  const stats=Object.entries(byType).sort((a,b)=>b[1]-a[1]).slice(0,4);
-  let sy=177;for(const [type,pts] of stats){text(clean(type.replace(/_/g," ").toUpperCase()),22,sy,7,muted,"bold");text("+"+rounded(pts)+" pts",187,sy,8,gold,"bold",{align:"right"});doc.setDrawColor(70,100,83);doc.line(22,sy+3,187,sy+3);sy+=11;}
-  text("CRÓNICA DE PUNTOS",18,sy+5,8,gold,"bold");let y=sy+15;
-  for(const event of events){if(y>258){doc.addPage();bg();text("CONTINÚA TU REWIND",18,36,9,gold,"bold");y=50;}const line=clean(event.description||event.source_type);text(fmtDate(event.created_at),20,y,6.5,muted);text((Number(event.points)>=0?"+":"")+rounded(event.points)+" pts",188,y,8,gold,"bold",{align:"right"});y=wrapped(line,20,y+5,158,8,cream,"normal",4)+5;}
-  if(!events.length)wrapped("No hay movimientos individuales registrados para este participante.",20,y,165,8,muted);
-  const stories=[...(person.submissions||[]).map(s=>({date:s.created_at,title:s.challenge_title,caption:s.caption,kind:"RETO"})),...(person.bonusSubmissions||[]).map(s=>({date:s.created_at,title:s.challenge_title,caption:s.caption,kind:"BONUS"}))].sort((a,b)=>String(a.date).localeCompare(String(b.date)));
-  if(stories.length){if(y>245){doc.addPage();bg();y=38;}text("LO QUE COMPARTISTE",18,y+3,8,gold,"bold");y+=13;for(const story of stories){if(y>263){doc.addPage();bg();y=36;}text(fmtDate(story.date)+" · "+story.kind,20,y,6.5,muted);y=wrapped(clean(story.title),20,y+5,168,8,gold,"bold",4)+1;y=wrapped(clean(story.caption)||"Participación registrada.",20,y,168,7.5,cream,"normal",4)+5;}}
-  pageFooter(index+2,"Tu camino también es parte de la historia.");
- }
- function drawDiploma(person,index){
-  doc.addPage();bg();doc.setDrawColor(...gold);doc.setLineWidth(1.1);doc.roundedRect(12,18,186,260,5,5,"S");doc.setLineWidth(.35);doc.roundedRect(16,22,178,252,4,4,"S");
-  text("DIPLOMA DE RECONOCIMIENTO",W/2,54,10,gold,"bold",{align:"center"});text("ESPÍRITU NAVIDEÑO",W/2,77,23,cream,"bold",{align:"center"});
-  const place=person.place==="Último"?"ESPÍRITU INDOMABLE":person.rank===1?"PRIMER LUGAR":person.rank===2?"SEGUNDO LUGAR":"TERCER LUGAR";
-  text(place,W/2,103,12,gold,"bold",{align:"center"});
-  wrapped("Se reconoce a",W/2,124,160,10,muted,"normal",5,{align:"center"});
-  text(clean(person.display_name),W/2,145,19,cream,"bold",{align:"center"});
-  doc.setDrawColor(...gold);doc.line(40,154,170,154);
-  wrapped(person.place==="Último"?"Por mantener viva la competencia, sumar cada experiencia y recordarnos que el verdadero espíritu está en participar.":"Por su destacada participación, constancia y entusiasmo, que lo llevaron a conquistar este lugar en el podio navideño.",W/2,171,148,10,cream,"normal",6,{align:"center"});
-  text(rounded(person.points)+" PUNTOS",W/2,214,18,gold,"bold",{align:"center"});
-  text(clean(data.teamName).toUpperCase()+" · "+clean(data.editionTitle),W/2,236,8,muted,"bold",{align:"center"});
-  text("NAVIDAD PYME 2026",W/2,254,9,gold,"bold",{align:"center"});text("✦",W/2,269,17,gold,"bold",{align:"center"});
- }
- drawPodium();for(let i=0;i<people.length;i++){drawRewind(people[i],i);drawDiploma(people[i],i);}
+ const JsPDF=await loadSpiritPdfLibrary(),doc=new JsPDF({orientation:"landscape",unit:"mm",format:"a4"});
+ const W=297,H=210,green=[13,54,43],deep=[7,32,27],gold=[211,174,93],cream=[250,246,235],muted=[177,190,177],panel=[23,72,57],red=[117,54,43];
+ const all=data.ranking||[],top=all.filter(p=>Number(p.rank)>=1&&Number(p.rank)<=3).sort((a,b)=>a.rank-b.rank),last=all.find(p=>p.place==="Último")||all[all.length-1];
+ const people=[...top,...(last&&!top.some(p=>p.user_id===last.user_id||p.email===last.email)?[last]:[])].filter(Boolean);
+ const clean=v=>String(v??"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^\x20-\x7E]/g," ").replace(/\s+/g," ").trim();
+ const fmt=n=>Math.round(Number(n)||0).toLocaleString("en-US");
+ function fill(c){doc.setFillColor(...c);}
+ function ink(c){doc.setTextColor(...c);}
+ function line(c=gold,w=.4){doc.setDrawColor(...c);doc.setLineWidth(w);}
+ function txt(v,x,y,size=9,color=cream,style="normal",align="left"){doc.setFont("helvetica",style);doc.setFontSize(size);ink(color);doc.text(clean(v),x,y,{align});}
+ function wrap(v,x,y,width,size=8,color=cream,style="normal",align="left",leading=4){doc.setFont("helvetica",style);doc.setFontSize(size);ink(color);const ls=doc.splitTextToSize(clean(v),width);doc.text(ls,x,y,{align});return ls.length*leading;}
+ function base(kicker,title,sub){fill(deep);doc.rect(0,0,W,H,"F");fill(green);doc.circle(260,20,80,"F");line(gold,.55);doc.roundedRect(8,8,W-16,H-16,5,5,"S");txt("NAVIDAD PYME  /  EDICION 2026",16,17,7,gold,"bold");txt(kicker,16,32,8,gold,"bold");txt(title,16,46,22,cream,"bold");txt(sub,16,55,8,muted);}
+ function box(x,y,w,h,c=panel){fill(c);doc.roundedRect(x,y,w,h,3,3,"F");}
+ function footer(n,label){line([87,119,99],.25);doc.line(15,196,282,196);txt(label,16,202,6,muted);txt(String(n).padStart(2,"0"),281,202,7,gold,"bold","right");}
+ const podiumSlots=[{rank:2,x:92,y:101,w:54,h:65},{rank:1,x:151,y:82,w:58,h:84},{rank:3,x:214,y:101,w:54,h:65}];
+ // PAGE 1: compact executive summary and podium
+ base("EL GRAN FINAL","La historia del Espiritu Navideno","Un cierre para recordar: participantes, puntajes y quienes dejaron huella en esta edicion.");
+ box(16,68,58,92);txt("PARTICIPANTES",24,83,7,gold,"bold");txt(fmt(data.participants||all.length),24,105,27,cream,"bold");txt("en el intercambio",24,116,7,muted);line([87,119,99],.3);txt("PUNTOS DEL PODIO",24,133,7,gold,"bold");txt(fmt(top.reduce((s,p)=>s+Number(p.points||0),0)),24,147,15,cream,"bold");
+ txt("EL PODIO",180,70,8,gold,"bold","center");
+ for(const slot of podiumSlots){const p=top.find(x=>Number(x.rank)===slot.rank);if(!p)continue;box(slot.x,slot.y,slot.w,slot.h,slot.rank===1?[87,67,34]:panel);line(gold,.6);doc.roundedRect(slot.x,slot.y,slot.w,slot.h,3,3,"S");txt("#"+slot.rank,slot.x+slot.w/2,slot.y+13,13,gold,"bold","center");wrap(p.display_name,slot.x+slot.w/2,slot.y+27,slot.w-8,7,cream,"bold","center",3.5);txt(fmt(p.points)+" PTS",slot.x+slot.w/2,slot.y+slot.h-8,9,gold,"bold","center");}
+ if(last){box(16,169,265,18,red);txt("RECONOCIMIENTO ESPECIAL  /  ESPIRITU NAVIDENO EN HIBERNACION",23,180,7,cream,"bold");txt(clean(last.display_name)+"  -  "+fmt(last.points)+" pts",274,180,8,cream,"bold","right");}
+ footer(1,"Navidad Pyme - recuerdo oficial del intercambio");
+ // PAGE 2: four concise rewind cards, one page only
+ doc.addPage("a4","landscape");base("EL REWIND","Cuatro caminos, una misma Navidad","Resumen de puntajes y participacion de los puestos reconocidos.");
+ const positions=[[16,68],[151,68],[16,130],[151,130]];
+ people.forEach((p,i)=>{const [x,y]=positions[i];const isLast=p===last||p.place==="Último";box(x,y,130,55,isLast?[69,43,37]:panel);line(isLast?[186,125,91]:gold,.35);doc.roundedRect(x,y,130,55,3,3,"S");txt(isLast?"PREMIO ESPECIAL":"PUESTO "+p.rank,x+7,y+10,7,isLast?[245,177,137]:gold,"bold");txt(p.display_name,x+7,y+21,11,cream,"bold");txt(fmt(p.points)+" PUNTOS",x+7,y+32,10,gold,"bold");const events=p.pointHistory||[];const by={};events.forEach(e=>{const k=clean(e.source_type||"OTROS").replace(/_/g," ").toUpperCase();by[k]=(by[k]||0)+Number(e.points||0);});const best=Object.entries(by).sort((a,b)=>b[1]-a[1]).slice(0,2);let sy=y+41;if(best.length){best.forEach(([k,v])=>{txt(k.slice(0,22)+"  +"+fmt(v),x+7,sy,6,muted);sy+=5;});}else txt("Sin movimientos detallados registrados",x+7,sy,6,muted);txt("RETOS: "+((p.submissions||[]).length+(p.bonusSubmissions||[]).length),x+123,y+47,6,cream,"bold","right");});
+ footer(2,"El detalle completo queda resumido para una lectura rapida.");
+ // PAGE 3: four mini diplomas in a clean 2x2 grid
+ doc.addPage("a4","landscape");base("DISTINCIONES","Diplomas del intercambio","Cuatro reconocimientos para guardar como recuerdo de esta Navidad.");
+ people.forEach((p,i)=>{const x=i%2===0?16:151,y=i<2?68:132,w=130,h=57,isLast=p===last||p.place==="Último";const accent=isLast?[211,126,88]:gold;box(x,y,w,h,isLast?[68,42,36]:[18,65,51]);line(accent,.6);doc.roundedRect(x,y,w,h,3,3,"S");txt(isLast?"MENCION ESPECIAL":"DIPLOMA DE RECONOCIMIENTO",x+w/2,y+9,6.5,accent,"bold","center");txt(isLast?"ESPIRITU NAVIDENO EN HIBERNACION":p.rank===1?"CAMPEON NAVIDENO":p.rank===2?"SEGUNDO LUGAR":"TERCER LUGAR",x+w/2,y+21,10,cream,"bold","center");txt(p.display_name,x+w/2,y+32,9,cream,"bold","center");const note=isLast?"Por dejar los retos y las misiones en pausa durante esta edicion. La Navidad tambien tuvo su espectador oficial.":"Por su participacion y entusiasmo, que dejaron una huella en el intercambio.";wrap(note,x+w/2,y+40,w-14,6,muted,"normal","center",3);txt(fmt(p.points)+" PUNTOS",x+w/2,y+52,7,accent,"bold","center");});
+ footer(3,"Navidad Pyme 2026 - cada puesto tiene su propia historia");
  return doc;
 }
 async function renderSpiritTab(dataOverride=null){
