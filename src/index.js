@@ -560,7 +560,7 @@ async function isHomeOnlyAccount(env,user) {
 }
 
 async function handleApi(request, env, url) {
-  if (request.method === "GET" && url.pathname === "/api/health") return json({ ok: true, app: env.APP_NAME, version: "2.11.49" });
+  if (request.method === "GET" && url.pathname === "/api/health") return json({ ok: true, app: env.APP_NAME, version: "2.11.50" });
   // Acceso mínimo de solo lectura: David Sánchez y Juan José Soto únicamente pueden consultar Inicio.
   const routeIsAuth = url.pathname === "/api/auth/google" || url.pathname === "/api/auth/logout" || url.pathname === "/api/me";
   if (!routeIsAuth) {
@@ -877,8 +877,8 @@ if(url.pathname==="/api/duckhunt/home-background"&&request.method==="GET"){
     const requestedId=url.searchParams.get("editionId");
     if(admin){
       const targetEdition=requestedId
-        ? await env.DB.prepare("SELECT id FROM editions WHERE id=?").bind(requestedId).first()
-        : await env.DB.prepare("SELECT id FROM editions ORDER BY year DESC,created_at DESC LIMIT 1").first();
+        ? await env.DB.prepare("SELECT id FROM editions WHERE id=? AND status<>'completed'").bind(requestedId).first()
+        : await env.DB.prepare("SELECT id FROM editions WHERE status<>'completed' ORDER BY year DESC,created_at DESC LIMIT 1").first();
       if(targetEdition){
         const existing=await env.DB.prepare("SELECT id,status FROM edition_members WHERE edition_id=? AND user_id=?").bind(targetEdition.id,user.id).first();
         if(existing){
@@ -888,7 +888,7 @@ if(url.pathname==="/api/duckhunt/home-background"&&request.method==="GET"){
         }
       }
     }
-    const membershipsResult=await env.DB.prepare("SELECT em.id,em.edition_id,em.status,e.title,e.year,e.event_date,e.budget_amount,e.currency,w.name AS team_name FROM edition_members em JOIN editions e ON e.id=em.edition_id JOIN workspace w ON w.id=e.workspace_id WHERE em.user_id=? AND em.status='confirmed' ORDER BY em.joined_at ASC").bind(user.id).all();
+    const membershipsResult=await env.DB.prepare("SELECT em.id,em.edition_id,em.status,e.title,e.year,e.event_date,e.budget_amount,e.currency,w.name AS team_name FROM edition_members em JOIN editions e ON e.id=em.edition_id JOIN workspace w ON w.id=e.workspace_id WHERE em.user_id=? AND em.status='confirmed' AND e.status<>'completed' ORDER BY em.joined_at ASC").bind(user.id).all();
     const memberships=membershipsResult.results||[];
     const membership=requestedId?memberships.find(x=>x.edition_id===requestedId)||null:memberships[memberships.length-1]||null;
     const profile = await env.DB.prepare("SELECT first_name, last_name FROM participant_profiles WHERE user_id=?").bind(user.id).first();
