@@ -302,6 +302,8 @@ async function getSpiritAchievementMetrics(env,editionId,userId){
   };
 }
 async function backfillChristmasLegendAwards(env,editionId){
+  await ensureSpiritSchema(env);
+  await ensureWishesSchema(env);
   await env.DB.prepare("CREATE TABLE IF NOT EXISTS christmas_legend_backfill_runs (edition_id TEXT PRIMARY KEY REFERENCES editions(id) ON DELETE CASCADE, completed_at TEXT NOT NULL DEFAULT (datetime('now')))").run();
   const alreadyRun=await env.DB.prepare("SELECT edition_id FROM christmas_legend_backfill_runs WHERE edition_id=?").bind(editionId).first();
   if(alreadyRun)return {skipped:true,awarded:0};
