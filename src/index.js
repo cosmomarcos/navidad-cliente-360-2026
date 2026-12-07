@@ -301,6 +301,52 @@ async function getSpiritAchievementMetrics(env,editionId,userId){
     icebreaker:Number(icebreaker?.count||0)
   };
 }
+async function backfillChristmasLegendAwards(env,editionId){
+  await env.DB.prepare("CREATE TABLE IF NOT EXISTS christmas_legend_backfill_runs (edition_id TEXT PRIMARY KEY REFERENCES editions(id) ON DELETE CASCADE, completed_at TEXT NOT NULL DEFAULT (datetime('now')))").run();
+  const alreadyRun=await env.DB.prepare("SELECT edition_id FROM christmas_legend_backfill_runs WHERE edition_id=?").bind(editionId).first();
+  if(alreadyRun)return {skipped:true,awarded:0};
+  const members=await env.DB.prepare("SELECT user_id FROM edition_members WHERE edition_id=? AND status='confirmed'").bind(editionId).all();
+  let awarded=0;
+  for(const member of members.results||[]){
+    const userId=member.user_id;
+    const metrics=await getSpiritAchievementMetrics(env,editionId,userId);
+    const resetRows=await env.DB.prepare("SELECT achievement_id,baseline_progress FROM spirit_achievement_progress_resets WHERE edition_id=? AND user_id=?").bind(editionId,userId).all();
+    const resetMap=new Map((resetRows.results||[]).map(row=>[row.achievement_id,Number(row.baseline_progress||0)]));
+    const progress={
+      first_post:metrics.submissions,wishes_full:metrics.wishCount,three_posts:metrics.submissions,
+      five_posts:metrics.submissions,community_star:metrics.likes,frequent:metrics.activeDays,
+      multimedia:Math.min(metrics.voiceCount,metrics.photoCount),kind_companion:metrics.likesGiven,
+      star_commenter:metrics.commentsGiven,early_bird:metrics.earlyDays,unstoppable_days:metrics.activeDays,
+      challenge_marathon:metrics.maxChallengeStreak,spirit_unstoppable:metrics.distinctChallenges,
+      good_neighbor:metrics.commentsGiven,kindness_giver:metrics.likesGiven,
+      official_motivator:metrics.peopleMotivated,christmas_voice:metrics.voiceCount,
+      sopranos:metrics.voiceCount,
+      multitalented_artist:Math.min(Math.floor(metrics.photoCount/3),Math.floor(metrics.voiceCount/3)),
+      icebreaker:metrics.icebreaker
+    };
+    const thresholds={
+      first_post:1,wishes_full:3,three_posts:3,five_posts:5,community_star:10,frequent:3,
+      multimedia:1,kind_companion:10,star_commenter:5,early_bird:3,unstoppable_days:7,
+      challenge_marathon:5,spirit_unstoppable:20,good_neighbor:10,kindness_giver:25,
+      official_motivator:5,christmas_voice:5,sopranos:10,multitalented_artist:1,icebreaker:3
+    };
+    let completed=0;
+    for(const [id,target] of Object.entries(thresholds)){
+      const baseline=Number(resetMap.get(id)||0);
+      const adjusted=Math.max(0,Number(progress[id]||0)-baseline);
+      if(adjusted>=target)completed++;
+    }
+    const sonWebadas=await env.DB.prepare("SELECT 1 AS earned FROM spirit_points WHERE edition_id=? AND user_id=? AND source_type='achievement' AND source_id='son_webadas' LIMIT 1").bind(editionId,userId).first();
+    if(sonWebadas)completed++;
+    if(completed>=20){
+      const result=await env.DB.prepare("INSERT OR IGNORE INTO spirit_points (id,edition_id,user_id,source_type,source_id,points,description) VALUES (?,?,?,?,?,?,?)").bind(crypto.randomUUID(),editionId,userId,"achievement","christmas_legend",100,"Logro desbloqueado: Leyenda de Navidad").run();
+      if(result.meta?.changes)awarded++;
+    }
+  }
+  await env.DB.prepare("INSERT OR IGNORE INTO christmas_legend_backfill_runs (edition_id) VALUES (?)").bind(editionId).run();
+  console.log("Christmas legend backfill completed",editionId,{participants:members.results?.length||0,awarded});
+  return {skipped:false,awarded};
+}
 async function getSpiritAchievementProgress(env,editionId,userId,achievementId){
   const metrics=await getSpiritAchievementMetrics(env,editionId,userId);
   const progress={
@@ -2113,9 +2159,16 @@ if(url.pathname==="/api/duckhunt/home-background"&&request.method==="GET"){
 }
 export default {
   async scheduled(event, env, ctx) {
-    const cron=event.cron,runClosures=cron==="0 11 * * *"||cron==="0 15 * * *",runOpenings=cron==="0 23 * * *";
-    if(!runClosures&&!runOpenings){console.warn("Unknown scheduled trigger",cron);return;}
+    const cron=event.cron,runClosures=cron==="0 11 * * *"||cron==="0 15 * * *",runOpenings=cron==="0 23 * * *",runLegendBackfill=cron==="*/5 * * * *";
+    if(!runClosures&&!runOpenings&&!runLegendBackfill){console.warn("Unknown scheduled trigger",cron);return;}
     ctx.waitUntil((async()=>{
+      if(runLegendBackfill){
+        const editions=await env.DB.prepare("SELECT id FROM editions WHERE status<>'completed'").all();
+        for(const edition of editions.results||[]){
+          try{await backfillChristmasLegendAwards(env,edition.id);}
+          catch(error){console.error("Christmas legend backfill failed",edition.id,error?.message||String(error));}
+        }
+      }
       if(runOpenings){
         // Las vidas se renuevan al abrir las actividades: 18:00 America/Lima (23:00 UTC).
         const gameDate=getRozviGameDate();
