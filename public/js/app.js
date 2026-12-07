@@ -326,7 +326,7 @@ function renderMemberApp(){
  app.innerHTML=`<section class="member-home" id="member-tab-content">${homeMarkup}${rozviAnnouncement}${divorzhinhaAnnouncement}${duckHuntAnnouncement}${michiAnnouncement}</section><nav class="bottom-nav" aria-label="Menú principal"><button class="active" data-tab="home"><span>⌂</span>Inicio</button>${homeOnly?"":'<button data-tab="secret"><span>🎁</span>Mi secreto <span class="nav-unread-badge" id="secret-unread-badge" hidden></span></button><button data-tab="community" aria-label="Mensajes"><span>✉️</span>Mensajes</button><button data-tab="wishes"><span>💝</span>Deseos <span class="nav-unread-badge" id="wishes-unread-badge" hidden></span></button><button data-tab="spirit"><span>🎄</span>Espíritu <span class="nav-unread-badge" id="spirit-unread-badge" hidden></span></button><button data-tab="achievements"><span>🏆</span>Logros</button><button data-tab="profile"><span>👥</span>Mi equipo</button>'+(currentUser.isPrimaryAdmin?'<button data-tab="admin-settings"><span>⚙️</span>Ajustes</button>':"")}</nav>`;
  if(!homeOnly&&currentUser.membership?.team_name==="Cliente 360") initRozviGame();
  if(!homeOnly&&currentUser.membership?.team_name==="Cliente 360"){initDivorzhinhaGame();loadDivorzhinhaHomeArt();initDuckHuntGame();loadNikeHuntHomeArt();}
- if(!homeOnly&&currentUser.membership?.team_name==="Cliente 360"){import("./michi.js?v=2.11.50").then(m=>m.initMichiGame()).catch(e=>console.error("MICHI VS DOG init:",e));}
+ if(!homeOnly&&currentUser.membership?.team_name==="Cliente 360"){import("./michi.js?v=2.11.51").then(m=>m.initMichiGame()).catch(e=>console.error("MICHI VS DOG init:",e));}
  if(isOnboarding)loadOnboardingHome();else loadClient360HomePhoto();
  if(!homeOnly)startActivityHeartbeat();
  updateMemberCountdown(currentUser.membership?.event_date);
@@ -594,24 +594,85 @@ async function renderAchievementsTab(){
   host.innerHTML=dailyMarkup+'<section class="achievements-summary"><div><span>LOGROS DESBLOQUEADOS</span><strong>'+unlocked+' <small>/ '+total+'</small></strong></div>'+(adminScores?'<div><span>PUNTOS GANADOS POR LOGROS</span><strong>+'+points+' <small>pts</small></strong></div>':'')+'<div class="achievements-progress"><div><span>Tu colección</span><b>'+percent+'%</b></div><i><b style="width:'+percent+'%"></b></i></div></section><div class="achievements-grid">'+items.map(item=>'<article class="achievement-card '+(item.unlocked?'is-unlocked':'is-locked')+'"><div class="achievement-card-top"><span class="achievement-icon">'+item.icon+'</span><span class="achievement-status">'+(item.unlocked?'✓ CONSEGUIDO':'🔒 BLOQUEADO')+'</span></div><h3>'+esc(item.title)+'</h3><p>'+esc(item.description)+'</p>'+(item.detail?'<small class="achievement-detail">'+esc(item.detail)+'</small>':'')+'<div class="achievement-card-bottom"><span class="achievement-progress">'+(item.unlocked?'Logro completado':Math.min(item.progress,item.target)+' / '+item.target+' completado(s)')+'</span><b class="achievement-reward">+'+item.reward+' pts</b></div><div class="achievement-mini-track"><i style="width:'+(item.unlocked?100:(item.target>0?Math.min(100,Math.round((item.progress/item.target)*100)):0))+'%"></i></div></article>').join('')+'</div><p class="achievements-footnote">Los puntos se acreditan automáticamente al desbloquear cada logro y cada premio se entrega una sola vez.</p>';
  }catch(error){host.innerHTML='<section class="edition-empty-state"><span>🏆</span><h3>No pudimos cargar tus logros</h3><p>'+esc(error.message||"Intenta nuevamente.")+'</p><button class="primary-button" id="achievements-retry">Reintentar</button></section>';host.querySelector("#achievements-retry")?.addEventListener("click",renderAchievementsTab);}
 }
+async function loadSpiritPdfLibrary(){
+ if(window.jspdf?.jsPDF)return window.jspdf.jsPDF;
+ if(window.__spiritPdfLoading)return window.__spiritPdfLoading;
+ window.__spiritPdfLoading=new Promise((resolve,reject)=>{
+  const script=document.createElement("script");script.src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.2/jspdf.umd.min.js";script.async=true;
+  script.onload=()=>window.jspdf?.jsPDF?resolve(window.jspdf.jsPDF):reject(new Error("No se pudo inicializar el generador PDF."));
+  script.onerror=()=>reject(new Error("No se pudo cargar el generador PDF. Comprueba tu conexión."));
+  document.head.appendChild(script);
+ });
+ return window.__spiritPdfLoading;
+}
+async function buildSpiritFinalPdf(data){
+ const JsPDF=await loadSpiritPdfLibrary(),doc=new JsPDF({orientation:"portrait",unit:"mm",format:"a4"});
+ const W=210,H=297,green=[17,55,43],deep=[9,34,29],gold=[211,174,93],cream=[250,245,231],muted=[103,119,107],white=[255,255,255];
+ const people=data.ranking||[],winners=people.filter(p=>p.rank<=3),last=people.find(p=>p.place==="Último"),fmtDate=value=>{if(!value)return"Fecha no registrada";const d=new Date(String(value).replace(" ","T")+"Z");return Number.isNaN(d.getTime())?String(value):d.toLocaleString("es-PE",{dateStyle:"medium",timeStyle:"short",timeZone:"America/Lima"});};
+ const clean=value=>String(value??"").replace(/[\r\n]+/g," ").trim();
+ const rounded=(n)=>Math.round(Number(n)||0).toLocaleString("es-PE");
+ function bg(){doc.setFillColor(...deep);doc.rect(0,0,W,H,"F");doc.setFillColor(...green);doc.circle(105,28,68,"F");doc.setDrawColor(...gold);doc.setLineWidth(.45);doc.circle(105,28,61,"S");doc.setTextColor(...gold);doc.setFont("helvetica","bold");doc.setFontSize(8);doc.text("NAVIDAD PYME  ·  2026",W/2,14,{align:"center"});}
+ function text(value,x,y,size=10,color=cream,style="normal",opts={}){doc.setFont("helvetica",style);doc.setFontSize(size);doc.setTextColor(...color);doc.text(String(value||""),x,y,opts);}
+ function wrapped(value,x,y,maxWidth,size=9,color=cream,style="normal",leading=4.8){doc.setFont("helvetica",style);doc.setFontSize(size);doc.setTextColor(...color);const lines=doc.splitTextToSize(String(value||""),maxWidth);doc.text(lines,x,y);return y+lines.length*leading;}
+ function card(x,y,w,h,fill=[24,68,54]){doc.setFillColor(...fill);doc.roundedRect(x,y,w,h,4,4,"F");}
+ function pageFooter(n,label){doc.setDrawColor(...gold);doc.setLineWidth(.25);doc.line(15,282,195,282);text(label,15,289,7,muted);text(String(n).padStart(2,"0"),195,289,8,gold,"bold",{align:"right"});}
+ function pageTitle(kicker,title,subtitle){bg();text(kicker,18,43,8,gold,"bold");text(title,18,59,23,cream,"bold");wrapped(subtitle,18,69,174,9,muted,"normal",5);}
+ function drawPodium(){
+  pageTitle("EL GRAN REWIND","Una historia de espíritu","Cada punto guarda una historia. Este es el recuerdo de quienes llegaron más alto.");
+  const podium=[{p:winners.find(x=>x.rank===2),x:20,y:132,h:57,medal:"2"},{p:winners.find(x=>x.rank===1),x:76,y:108,h:81,medal:"1"},{p:winners.find(x=>x.rank===3),x:132,y:132,h:57,medal:"3"}];
+  for(const item of podium){if(!item.p)continue;card(item.x,item.y,56,item.h,item.medal==="1"?[91,70,35]:[24,68,54]);doc.setDrawColor(...gold);doc.setLineWidth(.7);doc.roundedRect(item.x,item.y,56,item.h,4,4,"S");text(item.medal,item.x+28,item.y+15,18,gold,"bold",{align:"center"});const name=doc.splitTextToSize(clean(item.p.display_name),48);text(name.slice(0,2),item.x+28,item.y+28,8,cream,"bold",{align:"center"});text(rounded(item.p.points)+" pts",item.x+28,item.y+item.h-8,10,gold,"bold",{align:"center"});}
+  card(20,205,170,38,[24,68,54]);text("LA COMUNIDAD",30,218,8,gold,"bold");text(rounded(data.participants)+" participantes · "+people.length+" protagonistas en este resumen",30,229,9,cream);
+  if(last){card(20,251,170,20,[65,42,37]);text("EL ÚLTIMO LUGAR · "+clean(last.display_name)+" · "+rounded(last.points)+" pts",27,263,8,cream,"bold");}
+  pageFooter(1,"El espíritu se construye entre todos.");
+ }
+ function drawRewind(person,index){
+  doc.addPage();pageTitle("TU NAVIDAD EN DATOS","El rewind de "+clean(person.display_name).slice(0,28),"Un recorrido por los retos, logros y puntos que marcaron tu camino.");
+  card(18,88,174,35,[24,68,54]);text("PUNTAJE FINAL",27,101,8,gold,"bold");text(rounded(person.points)+" PUNTOS",27,115,19,cream,"bold");text("PUESTO "+(person.place==="Último"?"FINAL":person.place),181,110,9,gold,"bold",{align:"right"});
+  text("TU IDENTIDAD EN EL INTERCAMBIO",18,139,8,gold,"bold");wrapped(clean(person.email),18,147,174,9,cream);
+  const events=person.pointHistory||[],total=events.length,byType={};for(const event of events)byType[event.source_type]=(byType[event.source_type]||0)+Number(event.points||0);
+  text("TUS MOMENTOS CLAVE",18,166,8,gold,"bold");
+  const stats=Object.entries(byType).sort((a,b)=>b[1]-a[1]).slice(0,4);
+  let sy=177;for(const [type,pts] of stats){text(clean(type.replace(/_/g," ").toUpperCase()),22,sy,7,muted,"bold");text("+"+rounded(pts)+" pts",187,sy,8,gold,"bold",{align:"right"});doc.setDrawColor(70,100,83);doc.line(22,sy+3,187,sy+3);sy+=11;}
+  text("CRÓNICA DE PUNTOS",18,sy+5,8,gold,"bold");let y=sy+15;
+  for(const event of events.slice(0,9)){if(y>258){doc.addPage();bg();text("CONTINÚA TU REWIND",18,36,9,gold,"bold");y=50;}const line=clean(event.description||event.source_type);text(fmtDate(event.created_at),20,y,6.5,muted);text((Number(event.points)>=0?"+":"")+rounded(event.points)+" pts",188,y,8,gold,"bold",{align:"right"});y=wrapped(line,20,y+5,158,8,cream,"normal",4)+5;}
+  if(!events.length)wrapped("No hay movimientos individuales registrados para este participante.",20,y,165,8,muted);
+  const stories=[...(person.submissions||[]).map(s=>({date:s.created_at,title:s.challenge_title,caption:s.caption,kind:"RETO"})),...(person.bonusSubmissions||[]).map(s=>({date:s.created_at,title:s.challenge_title,caption:s.caption,kind:"BONUS"}))].sort((a,b)=>String(a.date).localeCompare(String(b.date)));
+  if(stories.length){if(y>245){doc.addPage();bg();y=38;}text("LO QUE COMPARTISTE",18,y+3,8,gold,"bold");y+=13;for(const story of stories.slice(0,5)){if(y>263){doc.addPage();bg();y=36;}text(fmtDate(story.date)+" · "+story.kind,20,y,6.5,muted);y=wrapped(clean(story.title),20,y+5,168,8,gold,"bold",4)+1;y=wrapped(clean(story.caption)||"Participación registrada.",20,y,168,7.5,cream,"normal",4)+5;}}
+  pageFooter(index+2,"Tu camino también es parte de la historia.");
+ }
+ function drawDiploma(person,index){
+  doc.addPage();bg();doc.setDrawColor(...gold);doc.setLineWidth(1.1);doc.roundedRect(12,18,186,260,5,5,"S");doc.setLineWidth(.35);doc.roundedRect(16,22,178,252,4,4,"S");
+  text("DIPLOMA DE RECONOCIMIENTO",W/2,54,10,gold,"bold",{align:"center"});text("ESPÍRITU NAVIDEÑO",W/2,77,23,cream,"bold",{align:"center"});
+  const place=person.place==="Último"?"ESPÍRITU INDOMABLE":person.rank===1?"PRIMER LUGAR":person.rank===2?"SEGUNDO LUGAR":"TERCER LUGAR";
+  text(place,W/2,103,12,gold,"bold",{align:"center"});
+  wrapped("Se reconoce a",W/2,124,160,10,muted,"normal",5);
+  text(clean(person.display_name),W/2,145,19,cream,"bold",{align:"center"});
+  doc.setDrawColor(...gold);doc.line(40,154,170,154);
+  wrapped(person.place==="Último"?"Por mantener viva la competencia, sumar cada experiencia y recordarnos que el verdadero espíritu está en participar.":"Por su destacada participación, constancia y entusiasmo, que lo llevaron a conquistar este lugar en el podio navideño.",W/2,171,148,10,cream,"normal",6,{align:"center"});
+  text(rounded(person.points)+" PUNTOS",W/2,214,18,gold,"bold",{align:"center"});
+  text(clean(data.teamName).toUpperCase()+" · "+clean(data.editionTitle),W/2,236,8,muted,"bold",{align:"center"});
+  text("NAVIDAD PYME 2026",W/2,254,9,gold,"bold",{align:"center"});text("✦",W/2,269,17,gold,"bold",{align:"center"});
+ }
+ drawPodium();for(let i=0;i<people.length;i++){drawRewind(people[i],i);drawDiploma(people[i],i);}
+ return doc;
+}
 async function renderSpiritTab(dataOverride=null){
  const home=$("#member-app .member-home");if(!home)return;
  const teamName=currentUser?.membership?.team_name||"";
  const spiritCutoff=teamName==="Cliente 360"?Date.parse("2026-12-07T15:00:00.000Z"):teamName==="Onboarding Digital"?Date.parse("2026-12-10T04:00:00.000Z"):null;
  if(spiritCutoff!==null&&Date.now()>=spiritCutoff){
-  home.innerHTML='<section class="spirit-final-announcement"><div class="edition-empty-state"><h2>EL GANADOR YA SE DEFINIÓ, DESCUBRELO ESTE VIERNES</h2></div>'+(currentUser?.isPrimaryAdmin?'<button type="button" class="admin-action" id="spirit-final-podium-download">⬇ DESCARGAR PODIO FINAL</button><p id="spirit-final-podium-feedback" role="status"></p>':'')+'</section>';
+  const finalMessage=teamName==="Onboarding Digital"?"DESCUBRELO EN EL INTERCAMBIO":"EL GANADOR YA SE DEFINIÓ, DESCUBRELO ESTE VIERNES";
+  home.innerHTML='<section class="spirit-final-announcement spirit-final-experience"><div class="spirit-final-emblem" aria-hidden="true">✦</div><p class="spirit-final-kicker">NAVIDAD PYME · GRAN FINAL</p><h2>'+finalMessage+'</h2><p class="spirit-final-subtitle">La emoción, los retos y cada momento nos trajeron hasta aquí.</p>'+(currentUser?.isPrimaryAdmin?'<button type="button" class="spirit-final-export" id="spirit-final-podium-download"><span aria-hidden="true">✧</span><span><b>DESCARGAR HISTORIA FINAL</b><small>Podio · Rewind · Puntajes · Diplomas en PDF</small></span><span aria-hidden="true">↓</span></button><p class="spirit-final-feedback" id="spirit-final-podium-feedback" role="status"></p>':'')+'</section>';
   $("#spirit-final-podium-download")?.addEventListener("click",async buttonEvent=>{
-   const button=buttonEvent.currentTarget,feedback=$("#spirit-final-podium-feedback");button.disabled=true;button.textContent="Preparando exportación…";
+   const button=buttonEvent.currentTarget,feedback=$("#spirit-final-podium-feedback"),original=button.innerHTML;button.disabled=true;button.innerHTML='<span>✦</span><span><b>PREPARANDO TU HISTORIA…</b><small>Reuniendo recuerdos y puntajes</small></span>';
    try{
-    const data=await api("/api/admin/spirit/final-podium?editionId="+encodeURIComponent(selectedEditionId||currentUser.membership.edition_id),{noMemoryCache:true,timeoutMs:15000});
-    const rows=[["Intercambio",data.teamName],["Edición",data.editionTitle],["Generado",data.generatedAt],["Participantes",data.participants],[],["Puesto","Participante","Puntaje"]];
-    for(const person of data.ranking||[])rows.push([person.place,person.display_name,person.points]);
-    const csv="\uFEFF"+rows.map(row=>row.map(value=>'"'+String(value??"").replace(/"/g,'""')+'"').join(",")).join("\r\n");
-    const blob=new Blob([csv],{type:"text/csv;charset=utf-8"}),url=URL.createObjectURL(blob),a=document.createElement("a");
-    a.href=url;a.download="podio-final-"+String(data.teamName||"intercambio").toLowerCase().replace(/[^a-z0-9]+/g,"-")+".csv";document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
-    if(feedback)feedback.textContent="Podio final exportado correctamente.";
-   }catch(error){if(feedback)feedback.textContent=error.message||"No se pudo exportar el podio.";}
-   finally{button.disabled=false;button.textContent="⬇ DESCARGAR PODIO FINAL";}
+    const data=await api("/api/admin/spirit/final-podium?editionId="+encodeURIComponent(selectedEditionId||currentUser.membership.edition_id),{noMemoryCache:true,timeoutMs:25000});
+    const pdf=await buildSpiritFinalPdf(data);
+    const safeName=String(data.teamName||"intercambio").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g,"-");
+    pdf.save("navidad-pyme-rewind-"+safeName+".pdf");
+    if(feedback)feedback.textContent="Tu historia final y los diplomas se descargaron correctamente.";
+   }catch(error){if(feedback)feedback.textContent=error.message||"No se pudo generar el PDF.";}
+   finally{button.disabled=false;button.innerHTML=original;}
   });
   return;
  }
