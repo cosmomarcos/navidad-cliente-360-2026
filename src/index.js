@@ -1863,10 +1863,19 @@ if(url.pathname==="/api/duckhunt/home-background"&&request.method==="GET"){
       if(!["Cliente 360","Onboarding Digital"].includes(team?.team_name))return json({error:"La exportación final solo está habilitada para Cliente 360 y Onboarding Digital."},403);
       if(!isSpiritClosed(team.team_name))return json({error:"La exportación final estará disponible al cerrar Espíritu."},409);
       await ensureSpiritSchema(env);await ensureParticipantProfilesSchema(env);
-      const result=await env.DB.prepare("SELECT u.id AS user_id,COALESCE(NULLIF(TRIM(COALESCE(p.first_name,'') || ' ' || COALESCE(p.last_name,'')),''),u.display_name) AS display_name,COALESCE((SELECT SUM(sp.points) FROM spirit_points sp WHERE sp.edition_id=em.edition_id AND sp.user_id=em.user_id),0) AS points FROM edition_members em JOIN users u ON u.id=em.user_id LEFT JOIN participant_profiles p ON p.user_id=u.id WHERE em.edition_id=? AND em.status='confirmed' ORDER BY points DESC,display_name COLLATE NOCASE").bind(edition.id).all();
+      const result=await env.DB.prepare("SELECT u.id AS user_id,u.email AS email,COALESCE(NULLIF(TRIM(COALESCE(p.first_name,'') || ' ' || COALESCE(p.last_name,'')),''),u.display_name) AS display_name,COALESCE((SELECT SUM(sp.points) FROM spirit_points sp WHERE sp.edition_id=em.edition_id AND sp.user_id=em.user_id),0) AS points FROM edition_members em JOIN users u ON u.id=em.user_id LEFT JOIN participant_profiles p ON p.user_id=u.id WHERE em.edition_id=? AND em.status='confirmed' ORDER BY points DESC,display_name COLLATE NOCASE").bind(edition.id).all();
       const ranking=(result.results||[]).map((row,index)=>({...row,rank:index+1}));
       const selected=ranking.length<=3?ranking:[...ranking.slice(0,3),ranking[ranking.length-1]];
-      return json({teamName:team.team_name,editionTitle:edition.title,generatedAt:new Date().toISOString(),participants:ranking.length,ranking:selected.map((row,index)=>({...row,place:index<3?index+1:"Último"}))});
+      const detailed=[];
+      for(const person of selected){
+        const [pointRows,submissions,bonusSubmissions]=await Promise.all([
+          env.DB.prepare("SELECT source_type,source_id,points,description,created_at FROM spirit_points WHERE edition_id=? AND user_id=? ORDER BY created_at, id").bind(edition.id,person.user_id).all(),
+          env.DB.prepare("SELECT c.title AS challenge_title,c.description AS challenge_description,c.challenge_kind,s.caption,s.created_at FROM spirit_submissions s JOIN spirit_challenges c ON c.id=s.challenge_id WHERE s.edition_id=? AND s.user_id=? ORDER BY s.created_at").bind(edition.id,person.user_id).all(),
+          env.DB.prepare("SELECT c.title AS challenge_title,c.description AS challenge_description,x.caption,x.status,x.created_at FROM spirit_extra_submissions x JOIN spirit_challenges c ON c.id=x.challenge_id WHERE x.edition_id=? AND x.user_id=? ORDER BY x.created_at").bind(edition.id,person.user_id).all()
+        ]);
+        detailed.push({...person,place:person.rank<=3?person.rank:"Último",pointHistory:pointRows.results||[],submissions:submissions.results||[],bonusSubmissions:bonusSubmissions.results||[]});
+      }
+      return json({teamName:team.team_name,editionTitle:edition.title,generatedAt:new Date().toISOString(),participants:ranking.length,ranking:detailed});
     }
     if (request.method === "GET" && url.pathname === "/api/admin/status") {
       const edition = await getAdminEdition(env, url);
