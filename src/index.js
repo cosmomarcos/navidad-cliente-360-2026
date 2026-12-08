@@ -2053,7 +2053,11 @@ if(url.pathname==="/api/duckhunt/home-background"&&request.method==="GET"){
     if (!user) return json({ error: "Inicia sesión primero." }, 401);
     await ensureWishesSchema(env);
 
-    const membership=await getParticipantEdition(env,user,url);
+    let membership=await getParticipantEdition(env,user,url);
+    if (!membership && url.pathname.startsWith("/api/wishes/image/") && await isPrimaryAdmin(user,env)) {
+      const adminEdition=await getAdminEdition(env,url);
+      if(adminEdition)membership={edition_id:adminEdition.id};
+    }
     if (!membership) return json({ error: "Necesitas una participación activa para gestionar tus deseos." }, 403);
     if (request.method === "GET" && url.pathname === "/api/wishes/unread") {
       const state = await env.DB.prepare("SELECT state FROM edition_draw_state WHERE edition_id=?").bind(membership.edition_id).first();
