@@ -1955,6 +1955,17 @@ if(url.pathname==="/api/duckhunt/home-background"&&request.method==="GET"){
       ]);
       return json({ ok: true, invitationUrl: `${url.origin}/?invite=${token}`, expiresAt });
     }
+    if (url.pathname === "/api/admin/wishes/participant" && request.method === "GET") {
+      const edition = await getAdminEdition(env, url);
+      if (!edition) return json({ error: "Selecciona un intercambio válido." }, 404);
+      const userId = String(url.searchParams.get("userId") || "").trim();
+      if (!userId) return json({ error: "Falta identificar al participante." }, 400);
+      await ensureWishesSchema(env);
+      const participant = await env.DB.prepare("SELECT em.user_id, COALESCE(NULLIF(TRIM(COALESCE(p.first_name,'') || ' ' || COALESCE(p.last_name,'')),''),u.display_name) AS display_name, u.email FROM edition_members em JOIN users u ON u.id=em.user_id LEFT JOIN participant_profiles p ON p.user_id=u.id WHERE em.edition_id=? AND em.user_id=? AND em.status IN ('confirmed','inactive')").bind(edition.id,userId).first();
+      if (!participant) return json({ error: "El participante no pertenece a este intercambio." }, 404);
+      const wishes = await env.DB.prepare("SELECT w.id,w.title,w.note,w.url,w.created_at,EXISTS(SELECT 1 FROM participant_wish_images i WHERE i.wish_id=w.id) AS has_image FROM participant_wishes w WHERE w.edition_id=? AND w.user_id=? ORDER BY w.created_at DESC").bind(edition.id,userId).all();
+      return json({ editionId: edition.id, participant, wishes: wishes.results || [] });
+    }
     if (url.pathname === "/api/admin/wishes/selected" && request.method === "GET") {
       if (!(await isPrimaryAdmin(user,env))) return json({error:"Solo el administrador principal puede consultar estas listas."},403);
       const edition=await getAdminEdition(env,url);
