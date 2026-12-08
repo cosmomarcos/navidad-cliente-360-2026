@@ -1196,7 +1196,8 @@ async function renderWishesTab(){
  const section=$("#member-app .member-home");if(!section)return;
  section.innerHTML='<div class="member-section-heading"><p class="kicker">NAVIDAD PYME · 2026</p><h2>Lista de deseos 💝</h2><p>Pequeñas ideas para inspirar el regalo perfecto.</p></div><div class="tab-skeleton" aria-label="Preparando deseos"><span></span><span></span><span></span></div>';
  try{
-  const data=await api("/api/wishes");
+  let data={wishes:[],recipientName:null,recipientWishes:[],canSeeRecipientWishes:false};
+  try{data=await api("/api/wishes");}catch(error){if(!currentUser?.isPrimaryAdmin)throw error;}
   const mine=data.wishes||[];
   const adminParticipantsData=currentUser?.isPrimaryAdmin?await api("/api/admin/participants",{noMemoryCache:true}):{participants:[]};
   const adminParticipants=adminParticipantsData.participants||[];
