@@ -1498,3 +1498,14 @@ body:has(#join-card:not(.hidden)) #join-card{margin-bottom:18px}
 .exchange-detail-row-grill{position:relative;align-items:center;min-height:116px;padding-right:0;}
 .exchange-santa-illustration{display:block;width:clamp(104px,30vw,150px);height:auto;max-height:148px;object-fit:contain;object-position:center;flex:0 0 auto;margin-left:auto;}
 @media(max-width:420px){.exchange-detail-row-grill{gap:8px}.exchange-santa-illustration{width:112px;max-height:124px}}
+
+
+/* Selector privado de deseos para el administrador principal. */
+.admin-wish-participant-label{display:block;margin:12px 0 6px;color:#52675b;font-size:12px;font-weight:800}
+.admin-wish-participant-select{display:block;width:100%;box-sizing:border-box;padding:13px 14px;border:1px solid #d8cfbb;border-radius:12px;background:#fffdf7;color:#19372d;font:inherit;font-size:14px}
+.admin-selected-participant-wishes{display:grid;gap:12px;margin-top:16px}
+.admin-selected-participant-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;border-radius:12px;background:#f5f0e4}
+.admin-selected-participant-heading>b,.admin-selected-participant-heading b{color:#19372d;font-size:14px}
+.admin-selected-wish-list{display:grid;gap:10px}
+.admin-selected-wish-list .wish-card{align-items:flex-start}
+.admin-selected-wish-list .wish-card-content{min-width:0}
