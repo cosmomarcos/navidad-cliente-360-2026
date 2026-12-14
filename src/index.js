@@ -1632,8 +1632,8 @@ if(url.pathname==="/api/duckhunt/home-background"&&request.method==="GET"){
     }
     if (request.method === "GET" && url.pathname === "/api/admin/editions") {
       await env.DB.batch([
-        env.DB.prepare("UPDATE editions SET status='completed' WHERE status<>'completed' AND workspace_id IN (SELECT id FROM workspace WHERE name='Préstamos Digitales')"),
-        env.DB.prepare("UPDATE invitations SET revoked_at=datetime('now') WHERE revoked_at IS NULL AND edition_id IN (SELECT e.id FROM editions e JOIN workspace w ON w.id=e.workspace_id WHERE w.name='Préstamos Digitales')")
+        env.DB.prepare("UPDATE editions SET status='completed' WHERE status<>'completed' AND workspace_id IN (SELECT id FROM workspace WHERE name IN ('Cliente 360','Préstamos Digitales'))"),
+        env.DB.prepare("UPDATE invitations SET revoked_at=datetime('now') WHERE revoked_at IS NULL AND edition_id IN (SELECT e.id FROM editions e JOIN workspace w ON w.id=e.workspace_id WHERE w.name IN ('Cliente 360','Préstamos Digitales'))")
       ]);
       const result = await env.DB.prepare("SELECT e.id, e.title, e.year, e.budget_amount, e.currency, e.event_date, e.status, w.name AS team_name, (SELECT COUNT(*) FROM edition_members em WHERE em.edition_id=e.id AND em.status='confirmed') AS participants FROM editions e JOIN workspace w ON w.id=e.workspace_id WHERE e.status<>'completed' ORDER BY e.created_at ASC").all();
       return json({ editions: result.results || [] });
@@ -1641,17 +1641,17 @@ if(url.pathname==="/api/duckhunt/home-background"&&request.method==="GET"){
     if(request.method==="POST"&&url.pathname==="/api/admin/editions/archive"){
       const body=await request.json().catch(()=>({})),editionId=String(body.editionId||"");
       const edition=await env.DB.prepare("SELECT e.id,w.name AS team_name FROM editions e JOIN workspace w ON w.id=e.workspace_id WHERE e.id=?").bind(editionId).first();
-      if(!edition||edition.team_name!=="Préstamos Digitales")return json({error:"Solo se puede archivar el intercambio Préstamos Digitales."},404);
+      if(!edition||!["Cliente 360","Préstamos Digitales"].includes(edition.team_name))return json({error:"El intercambio no existe o no se puede archivar."},404);
       await env.DB.batch([
         env.DB.prepare("UPDATE editions SET status='completed' WHERE id=?").bind(edition.id),
         env.DB.prepare("UPDATE invitations SET revoked_at=datetime('now') WHERE edition_id=? AND revoked_at IS NULL").bind(edition.id)
       ]);
-      return json({ok:true,archived:true,message:"Préstamos Digitales archivado. Participantes, puntajes e historial se conservaron."});
+      return json({ok:true,archived:true,message:edition.team_name+" archivado. Participantes, deseos, fotografías, puntajes, sorteos e historial se conservaron."});
     }
     if (request.method === "POST" && url.pathname === "/api/admin/editions") {
       const body = await request.json();
       const teamName = String(body.teamName || "").trim();
-      if (!["Cliente 360", "Onboarding Digital"].includes(teamName)) return json({ error: "Equipo no válido." }, 400);
+      if (teamName !== "Onboarding Digital") return json({ error: "Solo se pueden crear intercambios de Onboarding Digital." }, 400);
       const existing = await env.DB.prepare("SELECT e.id FROM editions e JOIN workspace w ON w.id=e.workspace_id WHERE w.name=? AND e.year=?").bind(teamName, Number(body.year || 2026)).first();
       if (existing) return json({ error: "Este equipo ya tiene un intercambio configurado." }, 409);
       const year = Number(body.year || 2026), budget = body.budgetAmount === "" || body.budgetAmount == null ? null : Number(body.budgetAmount);
@@ -2213,7 +2213,7 @@ if(url.pathname==="/api/duckhunt/home-background"&&request.method==="GET"){
   if (request.method === "GET" && inviteMatch) {
     const tokenHash = await sha256(inviteMatch[1]);
     const invite = await env.DB.prepare("SELECT i.id, i.expires_at, i.max_uses, i.uses, i.revoked_at, e.title, e.year, e.status FROM invitations i JOIN editions e ON e.id=i.edition_id WHERE i.token_hash=?").bind(tokenHash).first();
-    if (!invite || invite.revoked_at || (invite.expires_at && new Date(invite.expires_at).getTime() < Date.now())) return json({ valid: false }, 404);
+    if (!invite || invite.status === "completed" || invite.revoked_at || (invite.expires_at && new Date(invite.expires_at).getTime() < Date.now())) return json({ valid: false }, 404);
     return json({ valid: true, edition: { title: invite.title, year: invite.year, status: invite.status } });
   }
   if (request.method === "POST" && url.pathname === "/api/invitations/join") {
@@ -2221,8 +2221,8 @@ if(url.pathname==="/api/duckhunt/home-background"&&request.method==="GET"){
     if (!user) return json({ error: "Inicia sesión para participar." }, 401);
     const body = await request.json(); if (!body.token) return json({ error: "Falta el código de invitación." }, 400);
     const hash = await sha256(body.token);
-    const invite = await env.DB.prepare("SELECT id, edition_id, expires_at, max_uses, uses, revoked_at FROM invitations WHERE token_hash=?").bind(hash).first();
-    if (!invite || invite.revoked_at || (invite.expires_at && new Date(invite.expires_at).getTime() < Date.now())) return json({ error: "La invitación no es válida o ya venció." }, 404);
+    const invite = await env.DB.prepare("SELECT i.id, i.edition_id, i.expires_at, i.max_uses, i.uses, i.revoked_at, e.status AS edition_status FROM invitations i JOIN editions e ON e.id=i.edition_id WHERE i.token_hash=?").bind(hash).first();
+    if (!invite || invite.edition_status === "completed" || invite.revoked_at || (invite.expires_at && new Date(invite.expires_at).getTime() < Date.now())) return json({ error: "La invitación no es válida o ya venció." }, 404);
     const existing = await env.DB.prepare("SELECT id, status FROM edition_members WHERE edition_id=? AND user_id=?").bind(invite.edition_id, user.id).first();
     if (existing) {
       if (existing.status !== "confirmed") {
